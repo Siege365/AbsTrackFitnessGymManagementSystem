@@ -23,7 +23,7 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h2 class="security-stats-value mb-0">{{ $passedAuditsCount }} / {{ $totalAuditsCount }}</h2>
+                        <h2 class="security-stats-value mb-0" id="kpiAuditsRatio">{{ $passedAuditsCount }} / {{ $totalAuditsCount }}</h2>
                         <p class="security-stats-label">Passed Hardening Audits</p>
                     </div>
                     <div class="security-stats-icon bg-primary">
@@ -40,7 +40,7 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h2 class="security-stats-value mb-0">{{ $activeAlertsCount }}</h2>
+                        <h2 class="security-stats-value mb-0" id="kpiActiveAlerts">{{ $activeAlertsCount }}</h2>
                         <p class="security-stats-label">Active Threat Alerts</p>
                     </div>
                     <div class="security-stats-icon bg-warning">
@@ -57,7 +57,7 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h2 class="security-stats-value mb-0">{{ $owaspScore }}%</h2>
+                        <h2 class="security-stats-value mb-0" id="kpiOwaspScore">{{ $owaspScore }}%</h2>
                         <p class="security-stats-label">OWASP Top 10 Compliance</p>
                     </div>
                     <div class="security-stats-icon bg-info">

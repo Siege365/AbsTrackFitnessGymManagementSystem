@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\SecurityThreatAlert;
 use App\Rules\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,6 +43,49 @@ class LoginController extends Controller
             ]);
 
             return redirect()->intended('/');
+        }
+
+        $attemptedEmail = (string) $request->input('email');
+        $ipAddress = $request->ip() ?? '127.0.0.1';
+
+        ActivityLog::create([
+            'user_id'     => null,
+            'user_name'   => $attemptedEmail ?: 'Unknown',
+            'action'      => 'failed_login',
+            'module'      => 'auth',
+            'description' => 'Failed login attempt for ' . ($attemptedEmail ?: 'unknown email'),
+            'ip_address'  => $ipAddress,
+            'metadata'    => ['user_agent' => substr((string) $request->userAgent(), 0, 200)],
+        ]);
+
+        // Escalate brute-force velocity spikes (>= 3 failed attempts in 10 minutes)
+        $recentFailures = ActivityLog::where('action', 'failed_login')
+            ->where(function ($q) use ($ipAddress, $attemptedEmail) {
+                $q->where('ip_address', $ipAddress)
+                  ->orWhere('user_name', $attemptedEmail);
+            })
+            ->where('created_at', '>=', now()->subMinutes(10))
+            ->count();
+
+        if ($recentFailures >= 3) {
+            $alreadyActive = SecurityThreatAlert::where('threat_type', 'brute_force')
+                ->where('source_ip', $ipAddress)
+                ->where('status', 'active')
+                ->where('created_at', '>=', now()->subMinutes(15))
+                ->exists();
+
+            if (!$alreadyActive) {
+                SecurityThreatAlert::create([
+                    'threat_type'   => 'brute_force',
+                    'severity'      => $recentFailures >= 5 ? 'high' : 'medium',
+                    'title'         => 'Failed Authentication Velocity Spike',
+                    'description'   => "Detected {$recentFailures} consecutive failed login attempts targeting {$attemptedEmail} from IP {$ipAddress} within 10 minutes.",
+                    'source_ip'     => $ipAddress,
+                    'affected_user' => $attemptedEmail ?: 'Unknown',
+                    'metadata'      => ['failure_count' => $recentFailures],
+                    'status'        => 'active',
+                ]);
+            }
         }
 
         throw ValidationException::withMessages([

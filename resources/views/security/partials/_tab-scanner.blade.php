@@ -4,7 +4,7 @@
         <h4>
             <i class="mdi mdi-tune-vertical text-warning mr-1"></i> System Hardening & Configuration Scanner
         </h4>
-        <small class="text-muted">
+        <small class="text-muted" id="scannerLastRun">
             <i class="mdi mdi-clock-outline"></i> Last Scan: {{ $latestScan ? $latestScan->created_at->format('M d, Y h:i A') : now()->format('M d, Y h:i A') }}
         </small>
     </div>
@@ -19,7 +19,7 @@
                         <th style="width: 43%;">Diagnostic Finding & Recommended Action</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="scannerResultsBody">
                     @if(!empty($latestScan->results))
                         @foreach($latestScan->results as $key => $check)
                             <tr>

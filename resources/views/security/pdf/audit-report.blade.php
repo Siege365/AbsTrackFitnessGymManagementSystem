@@ -159,7 +159,7 @@
             <tr>
                 <td><strong>Passing Checks:</strong> {{ $passedCount }} / {{ $totalCount }}</td>
                 <td><strong>Active Threat Alerts:</strong> {{ $activeAlertsCount }}</td>
-                <td><strong>Framework:</strong> Laravel 12 &bull; OWASP Top 10</td>
+                <td><strong>OWASP Score:</strong> {{ $owaspScore ?? 90 }}% &bull; Laravel 12</td>
             </tr>
         </table>
     </div>

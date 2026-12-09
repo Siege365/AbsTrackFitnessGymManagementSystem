@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Generate notifications for expiring memberships and low stock daily at 8 AM
 Schedule::command('notifications:generate')->dailyAt('08:00');
+
+// Run CyberShield hardening scan, threat sweep & 30-day traffic pruning daily at 2 AM
+Schedule::command('security:maintenance')->dailyAt('02:00');

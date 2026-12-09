@@ -43,7 +43,18 @@ return [
 
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-1.5-flash'),
+        'model' => env('GEMINI_MODEL', 'gemini-3-flash-preview'),
+    ],
+
+    'abuseipdb' => [
+        'api_key' => env('ABUSEIPDB_API_KEY'),
+    ],
+
+    'security' => [
+        'headers_enabled' => env('SECURITY_HEADERS_ENABLED', true),
+        'traffic_sensor_enabled' => env('SECURITY_TRAFFIC_SENSOR_ENABLED', true),
+        'osv_enabled' => env('SECURITY_OSV_ENABLED', true),
+        'api_token' => env('SECURITY_API_TOKEN'),
     ],
 
 ];

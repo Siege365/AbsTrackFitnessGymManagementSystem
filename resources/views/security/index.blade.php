@@ -37,25 +37,25 @@
       <button class="security-tab-btn active" data-tab="tab-scanner">
           <i class="mdi mdi-tune-vertical"></i>
           <span>Hardening Scanner</span>
-          <span class="tab-count-pill">{{ $latestScan ? $latestScan->total_checks : 9 }}</span>
+          <span class="tab-count-pill" id="tabBadgeChecks">{{ $latestScan ? $latestScan->total_checks : 12 }}</span>
       </button>
 
       <button class="security-tab-btn" data-tab="tab-threats">
           <i class="mdi mdi-alert-decagram-outline"></i>
           <span>Threat Intelligence</span>
-          <span class="tab-count-pill">{{ $activeAlertsCount }}</span>
+          <span class="tab-count-pill" id="tabBadgeAlerts">{{ $activeAlertsCount }}</span>
       </button>
 
       <button class="security-tab-btn" data-tab="tab-owasp">
           <i class="mdi mdi-clipboard-check-outline"></i>
           <span>OWASP Matrix</span>
-          <span class="tab-count-pill">{{ $owaspScore }}%</span>
+          <span class="tab-count-pill" id="tabBadgeOwasp">{{ $owaspScore }}%</span>
       </button>
 
       <button class="security-tab-btn" data-tab="tab-advisor">
           <i class="mdi mdi-robot-outline"></i>
           <span>AI Security Advisor</span>
-          <span class="tab-count-pill">Copilot</span>
+          <span class="tab-count-pill">{{ $isAiLive ? 'Gemini' : 'Local' }}</span>
       </button>
   </div>
 

@@ -64,15 +64,37 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // ==========================================
-    // CYBERSHIELD AI SECURITY ASSESSMENT (Owner & Manager Only)
+    // CYBERSHIELD AI SECURITY ASSESSMENT (Owner, Manager & Admin)
     // ==========================================
     Route::middleware(['security.manager'])->prefix('security')->name('security.')->group(function () {
         Route::get('/assessment', [SecurityAssessmentController::class, 'index'])->name('assessment');
-        Route::post('/scan/run', [SecurityAssessmentController::class, 'runScan'])->name('scan.run');
-        Route::post('/advisor/query', [SecurityAssessmentController::class, 'askAdvisor'])->name('advisor.query');
-        Route::post('/threats/analyze', [SecurityAssessmentController::class, 'analyzeLogs'])->name('threats.analyze');
-        Route::post('/alerts/{id}/resolve', [SecurityAssessmentController::class, 'resolveAlert'])->name('alerts.resolve');
-        Route::get('/export-report', [SecurityAssessmentController::class, 'exportPdfReport'])->name('export-report');
+        Route::get('/export-report', [SecurityAssessmentController::class, 'exportPdfReport'])
+            ->middleware('throttle:15,1')->name('export-report');
+
+        // Legacy & REST API endpoints (rate-limited to protect Gemini/OSV/AbuseIPDB quotas)
+        Route::middleware('throttle:15,1')->group(function () {
+            Route::post('/scan/run', [SecurityAssessmentController::class, 'runScan'])->name('scan.run');
+            Route::post('/advisor/query', [SecurityAssessmentController::class, 'askAdvisor'])->name('advisor.query');
+            Route::post('/threats/analyze', [SecurityAssessmentController::class, 'analyzeLogs'])->name('threats.analyze');
+        });
+        Route::post('/alerts/{id}/resolve', [SecurityAssessmentController::class, 'resolveAlert'])
+            ->middleware('throttle:60,1')->name('alerts.resolve');
+
+        Route::prefix('api')->name('api.')->group(function () {
+            Route::middleware('throttle:60,1')->group(function () {
+                Route::get('/overview', [SecurityAssessmentController::class, 'overview'])->name('overview');
+                Route::get('/owasp', [SecurityAssessmentController::class, 'getOwasp'])->name('owasp');
+                Route::get('/advisor/policy', [SecurityAssessmentController::class, 'getAdvisorPolicy'])->name('advisor.policy');
+                Route::post('/alerts/{id}/resolve', [SecurityAssessmentController::class, 'resolveAlert'])->name('alerts.resolve');
+                Route::delete('/advisor/history', [SecurityAssessmentController::class, 'clearAdvisorHistory'])->name('advisor.clear');
+            });
+
+            Route::middleware('throttle:15,1')->group(function () {
+                Route::post('/scanner/run', [SecurityAssessmentController::class, 'runScan'])->name('scanner.run');
+                Route::post('/threats/analyze', [SecurityAssessmentController::class, 'analyzeLogs'])->name('threats.analyze');
+                Route::post('/advisor/query', [SecurityAssessmentController::class, 'askAdvisor'])->name('advisor.query');
+            });
+        });
     });
 
     // Account Settings

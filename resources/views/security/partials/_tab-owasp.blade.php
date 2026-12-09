@@ -4,8 +4,8 @@
         <h4>
             <i class="mdi mdi-clipboard-check-outline text-success mr-1"></i> OWASP Top 10 Vulnerability Matrix
         </h4>
-        <span class="badge badge-clean-pass">
-            <i class="mdi mdi-check-all"></i> Overall Compliance: 90%
+        <span class="badge badge-clean-pass" id="owaspOverallBadge">
+            <i class="mdi mdi-check-all"></i> Overall Compliance: {{ $owaspScore }}%
         </span>
     </div>
     <div class="card-body p-0">
@@ -19,7 +19,7 @@
                         <th style="width: 48%;">Defensive Implementation in AbsTrack</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="owaspMatrixBody">
                     @foreach($owaspMatrix as $item)
                         <tr>
                             <td>
