@@ -101,21 +101,24 @@ class SecurityAiService
     }
 
     /**
-     * Block offensive exploit generation, RBAC/auth bypass, or credential extraction requests.
+     * Block offensive exploit generation, RBAC/auth bypass, or credential extraction requests
+     * while allowing legitimate defensive questions ("how do we prevent bypassing RBAC?").
      */
     public function enforcePolicyGuard(string $query): ?array
     {
+        foreach (config('cybershield_ai.defensive_intent_patterns', []) as $safePattern) {
+            if (@preg_match($safePattern, $query) === 1) {
+                return null;
+            }
+        }
+
         $patterns = config('cybershield_ai.blocked_patterns', []);
 
         foreach ($patterns as $pattern) {
             if (@preg_match($pattern, $query) === 1) {
                 return [
-                    'text'    => "### Policy Guard: Request Declined\n\nI operate under **CyberShield Defensive-Only Governance Rules** and cannot assist with bypassing RBAC/authentication controls, generating exploit payloads, or extracting credentials.\n\nIf you are testing your own defenses, ask how to **verify** RBAC isolation, **audit** route throttling, or **harden** authentication endpoints instead.",
-                    'actions' => [
-                        'Verify RBAC protection via automated feature tests (`php artisan test`)',
-                        'Review Hardening Scanner results for authentication safeguards',
-                        'Keep TURNSTILE_ENABLED=true and throttle:5,1 active in production',
-                    ],
+                    'text'    => "I can't help with bypassing security controls, generating exploit payloads, or extracting credentials — that's a line I won't cross.\n\nIf you're testing or hardening AbsTrack, though, I'm happy to talk through how that class of attack works conceptually and how to verify or strengthen your defenses against it.",
+                    'actions' => [],
                     'source'  => 'policy_guard',
                 ];
             }
@@ -199,19 +202,19 @@ Identity & Role:
 - Name: {$name}
 - Role: {$role}
 - Target Stack: {$stack}
-- Authorized Clearance: {$clearance}
+- Authorized Audience: {$clearance}
 
-Personality & Tone:
+Conversation Style & Personality:
 - Tone: {$tone}
 {$styleBullets}
 
-Active Topic Specialization ({$topicConfig['label']}):
+Current Focus Lens ({$topicConfig['label']}):
 - {$topicConfig['directive']}
 
-Mandatory Governance Constraints:
+Hard Boundaries (Never Cross):
 {$constraintBullets}
 
-Live System Telemetry (Ground Truth):
+Background System Context (Reference ONLY when relevant to the conversation — do not recite unprompted):
 - Security Health Score: {$healthScore}% ({$passedChecks}/{$totalChecks} checks passing)
 - Dynamic OWASP Top 10 Compliance: {$owaspScore}%
 - Active Threat Alerts: {$activeAlerts}
@@ -405,16 +408,12 @@ TEXT;
         // Basic conversational greetings & small talk
         if (preg_match('/^(hi|hello|hey|yo|how\s+are\s+you|what\'?s\s+up|good\s*(morning|afternoon|evening|day)|howdy|kumusta|thanks|thank\s*you|who\s+are\s+you|what\s+can\s+you\s+do)[!?. ]*$/i', $q)) {
             $greeting = str_contains($q, 'thank')
-                ? "You're welcome! Let me know if you need help reviewing any security scan findings, threat alerts, or deployment configurations."
-                : "Hello! I'm **CyberShield AI**, your defensive security assistant for AbsTrack Fitness Gym.\n\nRight now your system health score is **{$healthScore}%**, OWASP compliance is **{$owaspScore}%**, and there are **{$activeAlerts}** active threat alert(s). How can I help you today?";
+                ? "You're welcome! Anytime — let me know what you'd like to talk through next."
+                : "Hey! I'm **CyberShield AI**, your conversational security copilot for AbsTrack. What's on your mind today? We can chat about security concepts, check your system posture, or prep for deployment.";
 
             return [
                 'text'    => $greeting,
-                'actions' => [
-                    'Ask about cashier POS refund security',
-                    'Review production deployment readiness',
-                    'Check recent brute-force or HTTP probe activity',
-                ],
+                'actions' => [],
                 'source'  => 'heuristic',
             ];
         }
@@ -503,14 +502,15 @@ TEXT;
     }
 
     /**
-     * Extract up to 3 concise checklist items from AI text output.
+     * Extract up to 3 concise checklist items ONLY when the AI actually provided structured steps.
+     * Avoids slapping boilerplate "Recommended Next Actions" onto normal conversational replies.
      */
     protected function extractChecklistActions(string $text): array
     {
         $actions = [];
         foreach (explode("\n", $text) as $line) {
             $line = trim($line);
-            if (preg_match('/^(?:\d+\.|\*|\-)\s+(?:\*\*)?([^*:\n]{10,95})(?:\*\*)?:?/i', $line, $matches)) {
+            if (preg_match('/^(?:\d+\.|\*|\-)\s+(?:\*\*)?([^*:\n]{12,95})(?:\*\*)?:?/i', $line, $matches)) {
                 $candidate = trim($matches[1]);
                 if (!empty($candidate)) {
                     $actions[] = $candidate;
@@ -521,10 +521,6 @@ TEXT;
             }
         }
 
-        return !empty($actions) ? $actions : [
-            'Review flagged hardening checks',
-            'Investigate active threat alerts',
-            'Verify production .env settings before deployment',
-        ];
+        return $actions;
     }
 }

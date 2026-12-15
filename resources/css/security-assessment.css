@@ -1,7 +1,77 @@
 /* ==========================================================================
    CyberShield AI - Security Assessment & Vulnerability Analysis Subsystem
-   Native AbsTrack Design System (Clean, Professional, Enterprise UI)
+   WCAG AA/AAA Accessible Dark Theme (High Contrast, Comfortable Typography)
    ========================================================================== */
+
+.cybershield-shell {
+    --cs-scale: 1;
+    --cs-bg-card: #191C24;
+    --cs-bg-elevated: #1F2430;
+    --cs-bg-inset: #13161E;
+    --cs-border-subtle: rgba(203, 213, 225, 0.14);
+    --cs-border-strong: rgba(203, 213, 225, 0.28);
+    --cs-text-primary: #F8FAFC;      /* ~15.5:1 on #191C24 */
+    --cs-text-secondary: #CBD5E1;    /* ~10.8:1 on #191C24 */
+    --cs-text-tertiary: #A8B5C8;     /* ~7.4:1 on #191C24 */
+    --cs-accent-amber: #FFA726;
+    --cs-accent-amber-soft: #FDE68A; /* ~13.2:1 on #191C24 */
+    --cs-pass-text: #4ADE80;         /* ~9.8:1 on dark */
+    --cs-warn-text: #FCD34D;         /* ~11.6:1 on dark */
+    --cs-danger-text: #FCA5A5;       /* ~8.9:1 on dark */
+    --cs-info-text: #7DD3FC;         /* ~10.5:1 on dark */
+    font-size: calc(16px * var(--cs-scale));
+    color: var(--cs-text-primary);
+}
+
+.cybershield-shell[data-font-scale="large"] {
+    --cs-scale: 1.12;
+}
+
+.cybershield-shell[data-font-scale="xlarge"] {
+    --cs-scale: 1.24;
+}
+
+/* Override Bootstrap's overly dim muted classes inside CyberShield for WCAG AA/AAA contrast */
+.cybershield-shell .text-muted {
+    color: var(--cs-text-tertiary) !important;
+}
+
+.cybershield-shell .text-white-50 {
+    color: var(--cs-text-secondary) !important;
+}
+
+.cybershield-shell .text-success {
+    color: var(--cs-pass-text) !important;
+}
+
+.cybershield-shell .text-warning {
+    color: var(--cs-warn-text) !important;
+}
+
+.cybershield-shell .text-info {
+    color: var(--cs-info-text) !important;
+}
+
+.cybershield-shell .text-danger {
+    color: var(--cs-danger-text) !important;
+}
+
+.cybershield-shell code {
+    color: var(--cs-accent-amber-soft);
+    background: rgba(255, 167, 38, 0.12);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+/* Keyboard Focus Visibility (Accessibility) */
+.cybershield-shell button:focus-visible,
+.cybershield-shell a:focus-visible,
+.cybershield-shell input:focus-visible,
+.cybershield-shell select:focus-visible {
+    outline: 2px solid var(--cs-accent-amber) !important;
+    outline-offset: 2px;
+}
 
 /* ─── Page Header Adjustments ─── */
 .security-page-header .page-header-body {
@@ -10,6 +80,18 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 1.25rem;
+}
+
+.security-page-header .page-header-title {
+    font-size: calc(1.75rem * var(--cs-scale));
+    color: var(--cs-text-primary);
+    margin-bottom: 0.35rem;
+}
+
+.security-page-header .page-header-subtitle {
+    font-size: calc(1rem * var(--cs-scale));
+    color: var(--cs-text-secondary) !important;
+    margin-bottom: 0;
 }
 
 .security-header-actions {
@@ -22,53 +104,139 @@
 .security-role-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    font-size: 0.75rem;
-    padding: 0.35rem 0.75rem;
+    gap: 0.45rem;
+    font-size: calc(0.88rem * var(--cs-scale));
+    padding: 0.45rem 0.9rem;
     border-radius: 20px;
-    background: rgba(255, 167, 38, 0.12);
-    color: #FFA726;
-    border: 1px solid rgba(255, 167, 38, 0.25);
+    background: rgba(255, 167, 38, 0.16);
+    color: var(--cs-warn-text);
+    border: 1px solid rgba(252, 211, 77, 0.38);
     font-weight: 600;
+}
+
+/* ─── Text Size Accessibility Switcher (A / A+ / A++) ─── */
+.text-scale-control {
+    display: inline-flex;
+    align-items: center;
+    background: var(--cs-bg-inset);
+    border: 1px solid var(--cs-border-strong);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+}
+
+.text-scale-btn {
+    background: transparent;
+    border: none;
+    color: var(--cs-text-secondary);
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1.2;
+}
+
+.text-scale-btn:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.text-scale-btn.active {
+    background: var(--cs-accent-amber);
+    color: #0F172A;
+}
+
+/* ─── Accessible Action Buttons ─── */
+.cybershield-shell .btn-outline-secondary {
+    color: #E2E8F0 !important;
+    border-color: #64748B !important;
+    background: rgba(148, 163, 184, 0.08);
+    font-weight: 500;
+}
+
+.cybershield-shell .btn-outline-secondary:hover {
+    background: #475569 !important;
+    border-color: #94A3B8 !important;
+    color: #FFFFFF !important;
+}
+
+.cybershield-shell .btn-outline-warning {
+    color: var(--cs-warn-text) !important;
+    border-color: rgba(252, 211, 77, 0.55) !important;
+    font-weight: 600;
+}
+
+.cybershield-shell .btn-outline-warning:hover {
+    background: var(--cs-accent-amber) !important;
+    color: #0F172A !important;
+}
+
+.cybershield-shell .btn-outline-success {
+    color: var(--cs-pass-text) !important;
+    border-color: rgba(74, 222, 128, 0.55) !important;
+    font-weight: 600;
+}
+
+.cybershield-shell .btn-outline-success:hover {
+    background: #22C55E !important;
+    color: #0F172A !important;
+}
+
+.cybershield-shell .btn-outline-light {
+    color: #F8FAFC !important;
+    border-color: rgba(248, 250, 252, 0.4) !important;
+    font-weight: 600;
+}
+
+.cybershield-shell .btn-sm {
+    font-size: calc(0.88rem * var(--cs-scale)) !important;
+    padding: 0.4rem 0.85rem !important;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
 }
 
 /* ─── Standard AbsTrack Stats Cards ─── */
 .security-stats-card {
-    background: #191C24 !important;
-    border: none;
-    border-radius: 8px;
+    background: var(--cs-bg-card) !important;
+    border: 1px solid var(--cs-border-subtle) !important;
+    border-radius: 10px;
     margin-bottom: 1.5rem;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .security-stats-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 .security-stats-card .card-body {
-    padding: 22px 24px !important;
+    padding: 24px 26px !important;
 }
 
 .security-stats-value {
-    font-size: 2rem !important;
-    font-weight: 600;
-    color: #ffffff;
+    font-size: calc(2.25rem * var(--cs-scale)) !important;
+    font-weight: 700;
+    color: var(--cs-text-primary);
     line-height: 1.2;
 }
 
 .security-stats-label {
-    font-size: 0.9rem;
-    color: rgba(255, 255, 255, 0.6);
-    margin-top: 4px;
+    font-size: calc(1rem * var(--cs-scale));
+    color: var(--cs-text-secondary);
+    font-weight: 500;
+    margin-top: 6px;
     margin-bottom: 0;
 }
 
 .security-stats-icon {
-    width: 54px;
-    height: 54px;
-    border-radius: 10px;
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -76,17 +244,18 @@
 }
 
 .security-stats-icon i {
-    font-size: 26px !important;
+    font-size: 28px !important;
 }
 
-/* ─── Native Page Segmented Tabs (Matches AbsTrack Payment History) ─── */
+/* ─── Native Page Segmented Tabs (High-Contrast Accessible) ─── */
 .security-tabs-container {
     display: flex;
-    gap: 0.4rem;
+    gap: 0.5rem;
     margin-bottom: 1.5rem;
-    background: #191C24;
+    background: var(--cs-bg-card);
+    border: 1px solid var(--cs-border-subtle);
     border-radius: 10px;
-    padding: 6px;
+    padding: 7px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     overflow-x: auto;
 }
@@ -97,58 +266,58 @@
     align-items: center;
     justify-content: center;
     gap: 0.6rem;
-    padding: 0.75rem 1.25rem;
+    padding: 0.85rem 1.25rem;
+    min-height: 48px;
     background: transparent;
     border: none;
     border-radius: 8px;
-    color: #888888;
-    font-size: 0.92rem;
-    font-weight: 500;
+    color: var(--cs-text-secondary);
+    font-size: calc(0.98rem * var(--cs-scale));
+    font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
     white-space: nowrap;
-    outline: none;
 }
 
 .security-tab-btn:hover {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.04);
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.08);
 }
 
 .security-tab-btn.active {
     background: linear-gradient(135deg, #FFA726, #FFB84D);
-    color: #000000;
-    font-weight: 600;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    color: #0F172A;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .security-tab-btn.active i {
-    color: #000000 !important;
+    color: #0F172A !important;
 }
 
 .security-tab-btn i {
-    font-size: 1.15rem;
-    color: #888888;
+    font-size: 1.25rem;
+    color: var(--cs-text-secondary);
 }
 
 .security-tab-btn .tab-count-pill {
-    font-size: 0.72rem;
-    padding: 2px 7px;
+    font-size: calc(0.82rem * var(--cs-scale));
+    padding: 3px 9px;
     border-radius: 12px;
-    background: rgba(255, 255, 255, 0.1);
-    color: inherit;
-    font-weight: 600;
+    background: rgba(255, 255, 255, 0.14);
+    color: #F8FAFC;
+    font-weight: 700;
 }
 
 .security-tab-btn.active .tab-count-pill {
-    background: rgba(0, 0, 0, 0.18);
-    color: #000000;
+    background: rgba(15, 23, 42, 0.18);
+    color: #0F172A;
 }
 
 /* ─── Tab Content Panes ─── */
 .security-tab-pane {
     display: none;
-    animation: fadeInContent 0.25s ease forwards;
+    animation: fadeInContent 0.2s ease forwards;
 }
 
 .security-tab-pane.active {
@@ -162,314 +331,384 @@
 
 /* ─── Standard Clean Cards ─── */
 .clean-security-card {
-    background: #191C24 !important;
-    border: none !important;
-    border-radius: 8px !important;
+    background: var(--cs-bg-card) !important;
+    border: 1px solid var(--cs-border-subtle) !important;
+    border-radius: 10px !important;
     margin-bottom: 1.5rem;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 
 .clean-security-card .card-header {
     background: transparent;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    padding: 18px 24px;
+    border-bottom: 1px solid var(--cs-border-subtle);
+    padding: 20px 26px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 1rem;
 }
 
 .clean-security-card .card-header h4 {
-    font-size: 1.15rem;
-    font-weight: 600;
-    color: #ffffff;
+    font-size: calc(1.22rem * var(--cs-scale));
+    font-weight: 700;
+    color: var(--cs-text-primary);
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
 }
 
 .clean-security-card .card-body {
-    padding: 24px !important;
+    padding: 24px 26px !important;
 }
 
-/* ─── Clean Table Styles (Matches AbsTrack System Tables) ─── */
+/* ─── Clean Accessible Table Styles ─── */
 .security-table {
     width: 100%;
     margin-bottom: 0;
-    color: #ffffff;
+    color: var(--cs-text-primary);
 }
 
 .security-table thead th {
-    color: rgba(255, 255, 255, 0.55);
-    font-weight: 600;
-    font-size: 0.8rem;
+    color: var(--cs-text-secondary);
+    font-weight: 700;
+    font-size: calc(0.86rem * var(--cs-scale));
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 14px 16px;
-    background: transparent;
-}
-
-.security-table tbody td {
-    padding: 16px 16px;
-    vertical-align: middle;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-    font-size: 0.9rem;
-    color: rgba(255, 255, 255, 0.85);
-}
-
-.security-table tbody tr:hover {
+    border-bottom: 1px solid var(--cs-border-strong);
+    padding: 16px 20px;
     background: rgba(255, 255, 255, 0.02);
 }
 
-/* ─── Pill Badges ─── */
-.badge-clean-pass {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 5px 12px;
-    border-radius: 20px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    background: rgba(0, 210, 91, 0.12);
-    color: #00d25b;
-    border: 1px solid rgba(0, 210, 91, 0.25);
+.security-table tbody td {
+    padding: 18px 20px;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--cs-border-subtle);
+    font-size: calc(0.98rem * var(--cs-scale));
+    line-height: 1.55;
+    color: var(--cs-text-primary);
 }
 
-.badge-clean-warn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 5px 12px;
-    border-radius: 20px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    background: rgba(255, 167, 38, 0.12);
-    color: #FFA726;
-    border: 1px solid rgba(255, 167, 38, 0.25);
+.security-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.035);
 }
 
-.badge-clean-danger {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 5px 12px;
-    border-radius: 20px;
-    font-size: 0.78rem;
+.security-param-title {
+    font-size: calc(1.02rem * var(--cs-scale));
     font-weight: 600;
-    background: rgba(252, 66, 74, 0.12);
-    color: #fc424a;
-    border: 1px solid rgba(252, 66, 74, 0.25);
+    color: var(--cs-text-primary);
+    margin-bottom: 4px;
 }
 
+.security-param-sub {
+    font-size: calc(0.88rem * var(--cs-scale));
+    color: var(--cs-text-tertiary);
+    line-height: 1.45;
+}
+
+.security-finding-text {
+    font-size: calc(0.96rem * var(--cs-scale));
+    color: #E2E8F0;
+    line-height: 1.55;
+    margin-bottom: 6px;
+}
+
+.security-rec-text {
+    font-size: calc(0.9rem * var(--cs-scale));
+    color: var(--cs-accent-amber-soft);
+    line-height: 1.5;
+}
+
+/* ─── High-Contrast Accessible Pill Badges ─── */
+.badge-clean-pass,
+.badge-clean-warn,
+.badge-clean-danger,
 .badge-clean-info {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 5px 12px;
+    gap: 0.4rem;
+    padding: 6px 13px;
     border-radius: 20px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    background: rgba(0, 144, 231, 0.12);
-    color: #0090e7;
-    border: 1px solid rgba(0, 144, 231, 0.25);
+    font-size: calc(0.85rem * var(--cs-scale));
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.badge-clean-pass {
+    background: rgba(34, 197, 94, 0.16);
+    color: var(--cs-pass-text);
+    border: 1px solid rgba(74, 222, 128, 0.4);
+}
+
+.badge-clean-warn {
+    background: rgba(245, 158, 11, 0.16);
+    color: var(--cs-warn-text);
+    border: 1px solid rgba(252, 211, 77, 0.42);
+}
+
+.badge-clean-danger {
+    background: rgba(239, 68, 68, 0.18);
+    color: var(--cs-danger-text);
+    border: 1px solid rgba(252, 165, 165, 0.45);
+}
+
+.badge-clean-info {
+    background: rgba(14, 165, 233, 0.16);
+    color: var(--cs-info-text);
+    border: 1px solid rgba(125, 211, 252, 0.4);
 }
 
 /* ─── Threat Feed List ─── */
 .clean-threat-item {
-    background: #14171d;
-    border-radius: 8px;
-    padding: 16px 20px;
-    margin-bottom: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    background: var(--cs-bg-inset);
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin-bottom: 14px;
+    border: 1px solid var(--cs-border-subtle);
     transition: border-color 0.2s ease;
 }
 
 .clean-threat-item:hover {
-    border-color: rgba(255, 255, 255, 0.12);
+    border-color: var(--cs-border-strong);
 }
 
 .clean-threat-title {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: #ffffff;
-    margin-bottom: 4px;
+    font-size: calc(1.06rem * var(--cs-scale));
+    font-weight: 700;
+    color: var(--cs-text-primary);
+    margin-bottom: 6px;
 }
 
 .clean-threat-desc {
-    font-size: 0.85rem;
-    color: rgba(255, 255, 255, 0.65);
-    margin-bottom: 10px;
-    line-height: 1.45;
+    font-size: calc(0.96rem * var(--cs-scale));
+    color: var(--cs-text-secondary);
+    margin-bottom: 12px;
+    line-height: 1.55;
+}
+
+.clean-threat-note {
+    font-size: calc(0.9rem * var(--cs-scale));
+    color: var(--cs-info-text);
+    background: rgba(14, 165, 233, 0.1);
+    padding: 8px 12px;
+    border-radius: 6px;
+    margin-bottom: 12px;
 }
 
 .clean-threat-meta {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     flex-wrap: wrap;
-    font-size: 0.8rem;
-    color: rgba(255, 255, 255, 0.5);
+    font-size: calc(0.88rem * var(--cs-scale));
+    color: var(--cs-text-tertiary);
 }
 
 .clean-threat-meta span {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
 }
 
-/* ─── AI Advisor Terminal ─── */
+/* ─── AI Advisor Terminal (High-Readability Conversational UI) ─── */
+#advisorTopicSelect {
+    font-size: calc(0.92rem * var(--cs-scale)) !important;
+    color: var(--cs-text-primary) !important;
+    background-color: var(--cs-bg-elevated) !important;
+    border: 1px solid var(--cs-border-strong) !important;
+    min-height: 38px;
+    padding: 6px 12px;
+    border-radius: 8px;
+}
+
 .advisor-prompt-bar {
     display: flex;
-    gap: 8px;
+    gap: 10px;
     flex-wrap: wrap;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
 }
 
 .advisor-prompt-btn {
-    background: #14171d;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.7);
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 0.8rem;
+    background: var(--cs-bg-elevated);
+    border: 1px solid var(--cs-border-strong);
+    color: var(--cs-text-primary);
+    padding: 9px 15px;
+    border-radius: 22px;
+    font-size: calc(0.9rem * var(--cs-scale));
+    font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
 }
 
-.advisor-prompt-btn:hover {
-    background: rgba(255, 167, 38, 0.1);
-    color: #FFA726;
-    border-color: rgba(255, 167, 38, 0.35);
+.advisor-prompt-btn:hover:not(:disabled) {
+    background: rgba(255, 167, 38, 0.16);
+    color: var(--cs-warn-text);
+    border-color: rgba(252, 211, 77, 0.5);
+}
+
+.advisor-prompt-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .advisor-chat-stream {
-    background: #14171d;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    padding: 20px;
-    min-height: 380px;
-    max-height: 480px;
+    background: var(--cs-bg-inset);
+    border-radius: 10px;
+    border: 1px solid var(--cs-border-subtle);
+    padding: 22px;
+    min-height: 400px;
+    max-height: 540px;
     overflow-y: auto;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
 }
 
 .advisor-chat-stream::-webkit-scrollbar {
-    width: 6px;
+    width: 8px;
 }
 
 .advisor-chat-stream::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
-    border-radius: 3px;
+    background: rgba(203, 213, 225, 0.25);
+    border-radius: 4px;
 }
 
 .msg-ai, .chat-bubble-ai {
-    background: #191C24;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 8px;
-    padding: 16px 20px;
-    max-width: 85%;
+    background: var(--cs-bg-card);
+    border: 1px solid var(--cs-border-subtle);
+    border-radius: 10px;
+    padding: 18px 22px;
+    max-width: 88%;
     align-self: flex-start;
-    color: rgba(255, 255, 255, 0.88);
-    font-size: 0.9rem;
-    line-height: 1.55;
+    color: var(--cs-text-primary);
+    font-size: calc(1rem * var(--cs-scale));
+    line-height: 1.68;
 }
 
-.msg-ai h3, .msg-ai h4, .chat-bubble-ai h3, .chat-bubble-ai h4 {
-    color: #ffffff;
-    font-size: 1rem;
-    font-weight: 600;
-    margin-top: 0;
-    margin-bottom: 10px;
+.msg-ai h3, .msg-ai h4, .msg-ai h5,
+.chat-bubble-ai h3, .chat-bubble-ai h4, .chat-bubble-ai h5 {
+    color: #FFFFFF;
+    font-size: calc(1.08rem * var(--cs-scale));
+    font-weight: 700;
+    margin-top: 0.4rem;
+    margin-bottom: 0.65rem;
 }
 
 .msg-ai ul, .msg-ai ol, .chat-bubble-ai ul, .chat-bubble-ai ol {
     margin-bottom: 10px;
-    padding-left: 20px;
+    padding-left: 22px;
 }
 
 .msg-ai li, .chat-bubble-ai li {
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 
 .msg-ai pre, .chat-bubble-ai pre {
-    background: #0d0f14;
-    padding: 12px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #8be9fd;
-    font-size: 0.82rem;
+    background: #0B0E14;
+    padding: 14px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--cs-border-strong);
+    color: #7DD3FC;
+    font-size: calc(0.9rem * var(--cs-scale));
+    line-height: 1.55;
     overflow-x: auto;
+    margin: 10px 0;
 }
 
-.msg-ai code, .chat-bubble-ai code {
-    color: #FFA726;
-    font-size: 0.85rem;
+.msg-ai pre code, .chat-bubble-ai pre code {
+    background: transparent;
+    padding: 0;
+    color: inherit;
 }
 
 .msg-user, .chat-bubble-user {
-    background: #232834;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-    border-radius: 8px;
-    padding: 12px 18px;
-    max-width: 75%;
+    background: #273043;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #FFFFFF;
+    border-radius: 10px;
+    padding: 14px 20px;
+    max-width: 78%;
     align-self: flex-end;
-    font-size: 0.9rem;
+    font-size: calc(1rem * var(--cs-scale));
+    line-height: 1.55;
 }
 
 .advisor-input-box {
     display: flex;
-    gap: 10px;
+    gap: 12px;
 }
 
 .advisor-input-box input {
-    background: #14171d !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    color: #ffffff !important;
+    background: var(--cs-bg-inset) !important;
+    border: 1px solid var(--cs-border-strong) !important;
+    color: #FFFFFF !important;
     border-radius: 8px !important;
-    padding: 12px 18px !important;
-    font-size: 0.9rem !important;
+    padding: 14px 18px !important;
+    min-height: 48px;
+    font-size: calc(1rem * var(--cs-scale)) !important;
     box-shadow: none !important;
 }
 
+.advisor-input-box input::placeholder {
+    color: #94A3B8 !important;
+    opacity: 1;
+}
+
 .advisor-input-box input:focus {
-    border-color: #FFA726 !important;
+    border-color: var(--cs-accent-amber) !important;
 }
 
 .advisor-input-box button {
     background: linear-gradient(135deg, #FFA726, #FFB84D) !important;
-    color: #000000 !important;
-    font-weight: 600 !important;
+    color: #0F172A !important;
+    font-weight: 700 !important;
+    font-size: calc(0.98rem * var(--cs-scale)) !important;
     border: none !important;
     border-radius: 8px !important;
-    padding: 0 22px !important;
+    padding: 0 24px !important;
+    min-height: 48px;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     cursor: pointer;
     transition: opacity 0.2s ease;
     white-space: nowrap;
 }
 
-.advisor-input-box button:hover {
-    opacity: 0.9;
+.advisor-input-box button:hover:not(:disabled) {
+    opacity: 0.92;
 }
 
-/* ─── Profile / Recommendation Cards ─── */
+.advisor-input-box button:disabled {
+    opacity: 0.45 !important;
+    cursor: not-allowed !important;
+    filter: grayscale(35%);
+}
+
+/* ─── Governance / Profile Cards ─── */
+.governance-section-heading {
+    font-size: calc(0.84rem * var(--cs-scale));
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cs-accent-amber-soft);
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: block;
+}
+
 .info-row-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    font-size: 0.88rem;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--cs-border-subtle);
+    font-size: calc(0.95rem * var(--cs-scale));
 }
 
 .info-row-item:last-child {
@@ -477,10 +716,12 @@
 }
 
 .info-row-label {
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--cs-text-secondary);
+    font-weight: 500;
 }
 
 .info-row-val {
-    color: #ffffff;
-    font-weight: 500;
+    color: var(--cs-text-primary);
+    font-weight: 600;
+    text-align: right;
 }

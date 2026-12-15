@@ -1,14 +1,19 @@
 # Use official PHP with Apache
 FROM php:8.2-apache
 
-# Install required extensions for Laravel
+# Install required system packages and PHP extensions (including gd for DomPDF)
 RUN apt-get update && apt-get install -y \
-    git unzip libpq-dev zip curl libzip-dev libsqlite3-dev \
-    && docker-php-ext-install pdo pdo_mysql pdo_pgsql pdo_sqlite zip
+    git unzip zip curl \
+    libpq-dev libzip-dev libsqlite3-dev \
+    libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo pdo_mysql pdo_pgsql pdo_sqlite zip gd \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install Node.js 20 (needed to build Vite/Tailwind frontend assets)
 RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs
+    && apt-get install -y nodejs \
+    && rm -rf /var/lib/apt/lists/*
 
 # Enable apache mod_rewrite (needed for Laravel)
 RUN a2enmod rewrite
@@ -19,29 +24,29 @@ WORKDIR /var/www/html
 # Copy app code
 COPY . /var/www/html
 
-# Set apache DocumentRoot to public and change listen port to 10000 for Render
-RUN sed -i 's/80/10000/g' /etc/apache2/sites-available/000-default.conf /etc/apache2/ports.conf
-RUN sed -i 's|DocumentRoot /var/www/html|DocumentRoot /var/www/html/public|g' /etc/apache2/sites-available/000-default.conf
+# Set apache DocumentRoot to public and default listen port (overridden dynamically by $PORT in start.sh)
+RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf \
+    && sed -i 's/80/10000/g' /etc/apache2/sites-available/000-default.conf /etc/apache2/ports.conf \
+    && sed -i 's|DocumentRoot /var/www/html|DocumentRoot /var/www/html/public|g' /etc/apache2/sites-available/000-default.conf
 
-# Add Directory configuration to allow .htaccess overrides for Laravel routing
-RUN echo '<Directory /var/www/html/public>\n\
-    Options Indexes FollowSymLinks\n\
-    AllowOverride All\n\
-    Require all granted\n\
-    </Directory>' >> /etc/apache2/sites-available/000-default.conf
+# Add Directory configuration to allow .htaccess overrides for Laravel routing (disable directory listing)
+RUN printf '<Directory /var/www/html/public>\n    Options -Indexes +FollowSymLinks\n    AllowOverride All\n    Require all granted\n</Directory>\n' >> /etc/apache2/sites-available/000-default.conf
 
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 # Install Laravel PHP dependencies (production only)
-RUN composer install --no-dev --optimize-autoloader
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-# Install npm dependencies and build Vite assets (Tailwind CSS + JS)
-RUN npm install && npm run build
+# Install npm dependencies, build Vite assets, and prune node_modules to keep image small
+RUN (npm ci || npm install) && npm run build && rm -rf node_modules
 
-# Copy .env.example to .env if no .env is present
-# (APP_KEY will be generated at startup if not set via Render env vars)
-RUN cp -n .env.example .env
+# Copy .env.example to .env if no .env is present and enforce safe production defaults
+# (Railway/Render/host environment variables always take precedence at runtime)
+RUN cp -n .env.example .env \
+    && sed -i 's/^APP_ENV=.*/APP_ENV=production/' .env \
+    && sed -i 's/^APP_DEBUG=.*/APP_DEBUG=false/' .env \
+    && sed -i 's/^LOG_STACK=.*/LOG_STACK=stderr/' .env
 
 # Create SQLite database file if using SQLite (fallback)
 RUN mkdir -p /var/www/html/database \
@@ -62,12 +67,12 @@ RUN chown -R www-data:www-data \
     /var/www/html/database \
     && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# Expose Render required port
+# Default port (Railway dynamically supplies $PORT at runtime)
 EXPOSE 10000
 
-# Copy startup script and make it executable
+# Copy startup script, normalize Windows CRLF endings, and make executable
 COPY start.sh /start.sh
-RUN chmod +x /start.sh
+RUN sed -i 's/\r$//' /start.sh && chmod +x /start.sh
 
 # Run migrations and start Apache
 CMD ["/start.sh"]

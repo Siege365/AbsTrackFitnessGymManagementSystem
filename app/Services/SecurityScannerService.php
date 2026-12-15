@@ -461,7 +461,7 @@ class SecurityScannerService
             $this->formatOwaspRow('A09', 'Security Logging & Monitoring Failures', 'Capturing auth failures, HTTP probes, and audit trails.', $a09,
                 'ActivityLog records logins, failed logins, refunds & staff actions; HTTP Traffic Sensor is ' . ($trafficSensorActive ? 'enabled.' : 'disabled.')),
             $this->formatOwaspRow('A10', 'Server-Side Request Forgery (SSRF)', 'Blocking arbitrary user-controlled outbound server requests.', $a10,
-                'No user-supplied URL fetch endpoints exist; outbound HTTP is pinned to allowlisted API hosts.'),
+                'SafeImageFetcher blocks private/loopback/metadata IPs, disables redirects, enforces TLS verification, and validates raster image bytes.'),
         ];
 
         $overallScore = (int) round(collect($matrix)->avg('score'));

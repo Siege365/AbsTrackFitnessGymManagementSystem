@@ -755,47 +755,14 @@ class MembershipController extends Controller
     }
 
     /**
-     * Download image from URL using cURL for better HTTPS support
-     * 
+     * Download image from URL safely with SSRF, TLS, and image-byte validation.
+     *
      * @param string $url
      * @return string|false
      */
     private function downloadImageFromUrl($url)
     {
-        // Try cURL first (better SSL support)
-        if (function_exists('curl_init')) {
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, $url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
-            
-            $imageContent = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            
-            if ($httpCode >= 200 && $httpCode < 300 && $imageContent !== false) {
-                return $imageContent;
-            }
-        }
-        
-        // Fallback to file_get_contents with context
-        $context = stream_context_create([
-            'http' => [
-                'timeout' => 30,
-                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            ],
-            'ssl' => [
-                'verify_peer' => false,
-                'verify_peer_name' => false,
-            ],
-        ]);
-        
-        return @file_get_contents($url, false, $context);
+        return \App\Services\SafeImageFetcher::fetch((string) $url);
     }
 
     /**

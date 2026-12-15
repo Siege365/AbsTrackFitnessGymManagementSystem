@@ -24,8 +24,8 @@
                         @foreach($latestScan->results as $key => $check)
                             <tr>
                                 <td>
-                                    <div class="font-weight-bold text-white mb-1">{{ $check['title'] ?? $key }}</div>
-                                    <small class="text-muted">Parameter ID: <code>{{ $key }}</code></small>
+                                    <div class="security-param-title">{{ $check['title'] ?? $key }}</div>
+                                    <div class="security-param-sub">Parameter ID: <code>{{ $key }}</code></div>
                                 </td>
                                 <td>
                                     <span class="badge badge-clean-info">{{ $check['category'] ?? 'Core' }}</span>
@@ -46,9 +46,9 @@
                                     @endif
                                 </td>
                                 <td>
-                                    <div class="text-white-50 mb-1">{{ $check['detail'] ?? '' }}</div>
-                                    <div class="text-muted" style="font-size: 0.8rem;">
-                                        <i class="mdi mdi-lightbulb-on-outline text-warning mr-1"></i> {{ $check['recommended'] ?? 'Maintain current configuration.' }}
+                                    <div class="security-finding-text">{{ $check['detail'] ?? '' }}</div>
+                                    <div class="security-rec-text">
+                                        <i class="mdi mdi-lightbulb-on-outline mr-1"></i> {{ $check['recommended'] ?? 'Maintain current configuration.' }}
                                     </div>
                                 </td>
                             </tr>

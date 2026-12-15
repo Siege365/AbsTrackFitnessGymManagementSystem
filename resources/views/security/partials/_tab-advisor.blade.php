@@ -45,27 +45,26 @@
                     <div class="msg-ai" id="advisorWelcomeBubble">
                         <div class="d-flex align-items-center mb-2">
                             <span class="badge badge-clean-info mr-2"><i class="mdi mdi-robot"></i> CyberShield AI</span>
-                            <small class="text-muted">Defensive Security Copilot</small>
+                            <small class="text-muted">Conversational Security Copilot</small>
                         </div>
                         <div>
-                            Hello <strong>{{ Auth::user()->name }}</strong>. I am <strong>{{ $aiPolicy['identity']['name'] ?? 'CyberShield AI' }}</strong>, governed by defensive-only guardrails, secret/PII redaction, and injection isolation.<br><br>
-                            Select a specialization role above or click a quick topic to analyze system posture, POS fraud controls, or production deployment readiness.
+                            Hey <strong>{{ Auth::user()->name }}</strong>! I'm <strong>{{ $aiPolicy['identity']['name'] ?? 'CyberShield AI' }}</strong> — feel free to chat with me naturally about cybersecurity concepts, AbsTrack's live posture, Laravel hardening, or anything else on your mind. I keep secrets redacted and stay strictly on the defensive side.
                         </div>
                     </div>
 
                     <!-- Persisted Consultation History (Scoped per User) -->
                     @foreach($recentConsultations as $item)
                         <div class="msg-user">{{ $item->query }}</div>
-                        <div class="msg-ai" data-raw-markdown="{{ e($item->ai_response) }}">
+                        <div class="msg-ai" data-raw-markdown="{{ $item->ai_response }}">
                             <div class="d-flex align-items-center mb-2">
                                 <span class="badge badge-clean-info mr-2"><i class="mdi mdi-robot"></i> CyberShield AI</span>
-                                <small class="text-muted">{{ $aiPolicy['topics'][$item->topic]['label'] ?? ucfirst($item->topic) }} &bull; {{ $item->created_at->format('M d, h:i A') }}</small>
+                                <span class="security-param-sub">{{ $aiPolicy['topics'][$item->topic]['label'] ?? ucfirst($item->topic) }} &bull; {{ $item->created_at->format('M d, h:i A') }}</span>
                             </div>
                             <div class="advisor-markdown-target">{!! nl2br(e($item->ai_response)) !!}</div>
                             @if(!empty($item->suggested_actions))
                                 <div class="mt-3 pt-2 border-top border-secondary">
-                                    <small class="text-warning font-weight-bold"><i class="mdi mdi-checkbox-marked-circle-outline"></i> Recommended Next Actions:</small>
-                                    <ul class="pl-3 mt-1 mb-0" style="font-size: 0.85rem; color: #b0b0b0;">
+                                    <span class="text-warning font-weight-bold d-block mb-1" style="font-size: 0.92rem;"><i class="mdi mdi-checkbox-marked-circle-outline"></i> Recommended Next Actions:</span>
+                                    <ul class="pl-3 mt-1 mb-0" style="font-size: 0.94rem; color: #CBD5E1;">
                                         @foreach($item->suggested_actions as $action)
                                             <li>{{ $action }}</li>
                                         @endforeach
@@ -82,7 +81,7 @@
                         <input type="text"
                                id="advisorQueryInput"
                                class="form-control"
-                               placeholder="Ask the AI Security Advisor anything about vulnerabilities, RBAC, or production deployment..."
+                               placeholder="Chat with CyberShield AI — ask about security concepts, AbsTrack posture, hardening, or anything else..."
                                required
                                autocomplete="off">
                         <button type="submit">
@@ -104,10 +103,10 @@
             </div>
             <div class="card-body">
                 <div class="mb-3">
-                    <small class="text-uppercase text-muted font-weight-bold d-block mb-2">AI Role & Guardrails</small>
+                    <span class="governance-section-heading">AI Role &amp; Guardrails</span>
                     <div class="info-row-item">
-                        <span class="info-row-label">Policy Mode</span>
-                        <span class="info-row-val text-success">Defensive-Only</span>
+                        <span class="info-row-label">Conversation Mode</span>
+                        <span class="info-row-val text-success">Open &amp; Defensive-Safe</span>
                     </div>
                     <div class="info-row-item">
                         <span class="info-row-label">Secret & Key Redaction</span>
@@ -127,8 +126,8 @@
                     </div>
                 </div>
 
-                <div class="pt-2 border-top border-dark">
-                    <small class="text-uppercase text-muted font-weight-bold d-block mb-2">Runtime Environment</small>
+                <div class="pt-3 border-top border-dark">
+                    <span class="governance-section-heading">Runtime Environment</span>
                     <div class="info-row-item">
                         <span class="info-row-label">Environment</span>
                         <span class="info-row-val {{ app()->environment('production') ? 'text-success' : 'text-warning' }}">

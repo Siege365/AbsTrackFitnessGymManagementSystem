@@ -26,8 +26,8 @@
                                 <span class="badge badge-clean-info font-weight-bold">{{ $item['id'] }}</span>
                             </td>
                             <td>
-                                <div class="font-weight-bold text-white mb-1">{{ $item['title'] }}</div>
-                                <small class="text-muted">{{ $item['description'] }}</small>
+                                <div class="security-param-title">{{ $item['title'] }}</div>
+                                <div class="security-param-sub">{{ $item['description'] }}</div>
                             </td>
                             <td>
                                 @if($item['status'] === 'pass')
@@ -41,7 +41,7 @@
                                 @endif
                             </td>
                             <td>
-                                <div class="text-white-50" style="font-size: 0.88rem; line-height: 1.45;">
+                                <div class="security-finding-text mb-0">
                                     {{ $item['details'] }}
                                 </div>
                             </td>

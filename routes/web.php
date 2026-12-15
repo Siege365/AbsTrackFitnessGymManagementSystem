@@ -101,38 +101,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/account/settings', [AccountSettingsController::class, 'show'])->name('account.settings');
     Route::put('/account/profile', [AccountSettingsController::class, 'updateProfile'])->name('account.profile.update');
     Route::put('/account/password', [AccountSettingsController::class, 'updatePassword'])->name('account.password.update');
-    // UI Elements
-    Route::get('/ui/buttons', function () {
-        return view('pages.ui.buttons');
-    })->name('ui.buttons');
-
-    Route::get('/ui/dropdowns', function () {
-        return view('pages.ui.dropdowns');
-    })->name('ui.dropdowns');
-
-    Route::get('/ui/typography', function () {
-        return view('pages.ui.typography');
-    })->name('ui.typography');
-
-    // Forms
-    Route::get('/forms/basic-elements', function () {
-        return view('pages.forms.basic-elements');
-    })->name('forms.basic-elements');
-
-    // Tables
-    Route::get('/tables/basic-table', function () {
-        return view('pages.tables.basic-table');
-    })->name('tables.basic-table');
-
-    // Charts
-    Route::get('/charts/chartjs', function () {
-        return view('pages.charts.chartjs');
-    })->name('charts.chartjs');
-
-    // Icons
-    Route::get('/icons/mdi', function () {
-        return view('pages.icons.mdi');
-    })->name('icons.mdi');
 
     Route::get('/sessions/training-sessions', [SessionController::class, 'ptIndex'])->name('sessions.pt.index');
     Route::get('/sessions/customer-attendance', [SessionController::class, 'attendanceIndex'])->name('sessions.attendance.index');
@@ -277,40 +245,41 @@ Route::middleware(['auth'])->group(function () {
     //     Route::post('/{id}/cancel', [RefundController::class, 'cancelRefund'])->name('cancel');
     // });
 
-    // Reports & Analytics Routes
-    Route::prefix('reports-analytics')->name('reports.')->group(function () {
-        Route::get('/', [ReportController::class, 'index'])->name('index');
-        Route::get('/kpis', [ReportController::class, 'getKPIs'])->name('kpis');
-        Route::get('/revenue-over-time', [ReportController::class, 'getRevenueOverTime'])->name('revenue-over-time');
-        Route::get('/top-selling', [ReportController::class, 'getTopSellingProducts'])->name('top-selling');
-        Route::get('/revenue-breakdown', [ReportController::class, 'getRevenueBreakdown'])->name('revenue-breakdown');
-        Route::get('/transaction-history', [ReportController::class, 'getTransactionHistory'])->name('transaction-history');
-        Route::get('/attendance-trend', [ReportController::class, 'getCustomerAttendance'])->name('attendance-trend');
-        Route::post('/export', [ReportController::class, 'exportReport'])->name('export');
-    });
-    
-    // Legacy route (redirect to new reports route)
-    Route::get('/ReportAndBilling', function() {
-        return redirect()->route('reports.index');
-    })->name('ReportAndBilling');
-
     // ==========================================
-    // GYM CONFIGURATION ROUTES
+    // REPORTS & GYM CONFIGURATION (Admin / Owner / Manager Only)
     // ==========================================
-    Route::prefix('configuration')->name('configuration.')->group(function () {
-        Route::get('/', [GymConfigurationController::class, 'index'])->name('index');
-        Route::post('/plans', [GymConfigurationController::class, 'store'])->name('plans.store');
-        Route::put('/plans/{id}', [GymConfigurationController::class, 'update'])->name('plans.update');
-        Route::delete('/plans/{id}', [GymConfigurationController::class, 'destroy'])->name('plans.destroy');
-        Route::patch('/plans/toggle-status/{id}', [GymConfigurationController::class, 'toggleStatus'])->name('plans.toggleStatus');
-        Route::post('/plans/reorder', [GymConfigurationController::class, 'reorder'])->name('plans.reorder');
+    Route::middleware(['admin'])->group(function () {
+        Route::prefix('reports-analytics')->name('reports.')->group(function () {
+            Route::get('/', [ReportController::class, 'index'])->name('index');
+            Route::get('/kpis', [ReportController::class, 'getKPIs'])->name('kpis');
+            Route::get('/revenue-over-time', [ReportController::class, 'getRevenueOverTime'])->name('revenue-over-time');
+            Route::get('/top-selling', [ReportController::class, 'getTopSellingProducts'])->name('top-selling');
+            Route::get('/revenue-breakdown', [ReportController::class, 'getRevenueBreakdown'])->name('revenue-breakdown');
+            Route::get('/transaction-history', [ReportController::class, 'getTransactionHistory'])->name('transaction-history');
+            Route::get('/attendance-trend', [ReportController::class, 'getCustomerAttendance'])->name('attendance-trend');
+            Route::post('/export', [ReportController::class, 'exportReport'])->name('export');
+        });
 
-        // Category Management
-        Route::put('/categories/{name}', [GymConfigurationController::class, 'updateCategory'])->name('categories.update');
-        Route::delete('/categories/{name}', [GymConfigurationController::class, 'destroyCategory'])->name('categories.destroy');
+        // Legacy route (redirect to new reports route)
+        Route::get('/ReportAndBilling', function() {
+            return redirect()->route('reports.index');
+        })->name('ReportAndBilling');
+
+        Route::prefix('configuration')->name('configuration.')->group(function () {
+            Route::get('/', [GymConfigurationController::class, 'index'])->name('index');
+            Route::post('/plans', [GymConfigurationController::class, 'store'])->name('plans.store');
+            Route::put('/plans/{id}', [GymConfigurationController::class, 'update'])->name('plans.update');
+            Route::delete('/plans/{id}', [GymConfigurationController::class, 'destroy'])->name('plans.destroy');
+            Route::patch('/plans/toggle-status/{id}', [GymConfigurationController::class, 'toggleStatus'])->name('plans.toggleStatus');
+            Route::post('/plans/reorder', [GymConfigurationController::class, 'reorder'])->name('plans.reorder');
+
+            // Category Management
+            Route::put('/categories/{name}', [GymConfigurationController::class, 'updateCategory'])->name('categories.update');
+            Route::delete('/categories/{name}', [GymConfigurationController::class, 'destroyCategory'])->name('categories.destroy');
+        });
     });
 
-    // API: Active plans (for Payment page dynamic loading)
+    // API: Active plans (for Payment page dynamic loading — accessible to cashiers)
     Route::get('/api/gym-plans/active', [GymConfigurationController::class, 'activePlans'])->name('api.gym-plans.active');
 
     // ==========================================
@@ -338,17 +307,4 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('clients', ClientController::class);
     });
 });
-
-// Sample Pages
-Route::get('/samples/blank-page', function () {
-    return view('pages.samples.blank-page');
-})->name('samples.blank-page');
-
-Route::get('/samples/error-404', function () {
-    return view('pages.samples.error-404');
-})->name('samples.error-404');
-
-Route::get('/samples/error-500', function () {
-    return view('pages.samples.error-500');
-})->name('samples.error-500');
 

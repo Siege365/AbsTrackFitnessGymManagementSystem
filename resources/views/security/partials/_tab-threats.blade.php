@@ -33,8 +33,8 @@
                         </div>
                         <div class="clean-threat-desc">{{ $alert->description }}</div>
                         @if($alert->resolution_notes)
-                            <div class="text-muted mb-2" style="font-size: 0.78rem;">
-                                <i class="mdi mdi-note-text-outline text-info"></i> Note: {{ $alert->resolution_notes }}
+                            <div class="clean-threat-note">
+                                <i class="mdi mdi-note-text-outline mr-1"></i> Note: {{ $alert->resolution_notes }}
                             </div>
                         @endif
                         <div class="d-flex justify-content-between align-items-center pt-2 border-top border-dark flex-wrap gap-2">
@@ -105,12 +105,12 @@
                                         <span class="badge {{ $event->severity === 'critical' || $event->severity === 'high' ? 'badge-clean-danger' : 'badge-clean-warn' }}">
                                             {{ strtoupper($event->threat_category) }}
                                         </span>
-                                        <div class="text-muted mt-1" style="font-size: 0.78rem;">
+                                        <div class="security-param-sub mt-1">
                                             {{ $event->method }} {{ \Illuminate\Support\Str::limit($event->path, 35) }}
                                         </div>
                                     </td>
-                                    <td><small class="text-white-50">{{ $event->ip_address }}</small></td>
-                                    <td><small class="text-muted">{{ $event->status_code }}</small></td>
+                                    <td><span class="security-param-sub">{{ $event->ip_address }}</span></td>
+                                    <td><span class="security-param-sub">{{ $event->status_code }}</span></td>
                                 </tr>
                             @empty
                                 <tr>

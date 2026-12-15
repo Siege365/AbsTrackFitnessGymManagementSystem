@@ -92,6 +92,7 @@
         </ul>
       </div>
     </li>
+    @if(auth()->check() && (auth()->user()->isAdmin() || auth()->user()->isOwner() || auth()->user()->isManager()))
     <li class="nav-item menu-items">
       <a class="nav-link" href="{{ route('reports.index') }}">
         <span class="menu-icon">
@@ -100,7 +101,6 @@
         <span class="menu-title">Reports & Analytics</span>
       </a>
     </li>
-    @if(auth()->check() && (auth()->user()->isAdmin() || auth()->user()->isOwner() || auth()->user()->isManager()))
     <li class="nav-item menu-items">
       <a class="nav-link" data-toggle="collapse" href="#auth" aria-expanded="false" aria-controls="auth">
         <span class="menu-icon">
@@ -129,6 +129,7 @@
       </a>
     </li>
     @endcan
+    @if(auth()->check() && (auth()->user()->isAdmin() || auth()->user()->isOwner() || auth()->user()->isManager()))
     <li class="nav-item menu-items">
       <a class="nav-link" href="{{ route('configuration.index') }}">
         <span class="menu-icon">
@@ -137,6 +138,7 @@
         <span class="menu-title">Settings</span>
       </a>
     </li>
+    @endif
     <li class="nav-item menu-items">
       <a class="nav-link" href="documentation">
         <span class="menu-icon">

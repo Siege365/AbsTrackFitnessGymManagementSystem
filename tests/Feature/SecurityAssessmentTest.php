@@ -650,6 +650,97 @@ class SecurityAssessmentTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJsonPath('engine', 'gemini')
-            ->assertJsonPath('consultation.ai_response', 'Doing great! Fallback model responded cleanly.');
+            ->assertJsonPath('consultation.ai_response', 'Doing great! Fallback model responded cleanly.')
+            ->assertJsonPath('consultation.suggested_actions', []);
+    }
+
+    public function test_defensive_questions_about_preventing_bypass_are_not_falsely_blocked(): void
+    {
+        config(['services.gemini.api_key' => null]);
+
+        $admin = User::create([
+            'name'     => 'Admin User',
+            'email'    => 'admin_defensive@abstrack.com',
+            'password' => bcrypt('password'),
+            'role'     => 'admin',
+            'status'   => 'active',
+        ]);
+
+        $response = $this->actingAs($admin)->postJson('/security/api/advisor/query', [
+            'query' => 'How do we prevent someone from trying to bypass RBAC or Turnstile?',
+            'topic' => 'general',
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('blocked', false);
+        $this->assertNotEquals('policy_guard', $response->json('engine'));
+    }
+
+    public function test_safe_image_fetcher_blocks_ssrf_and_invalid_payloads(): void
+    {
+        $this->assertFalse(\App\Services\SafeImageFetcher::isSafePublicUrl('http://127.0.0.1/admin'));
+        $this->assertFalse(\App\Services\SafeImageFetcher::isSafePublicUrl('http://localhost/secret.png'));
+        $this->assertFalse(\App\Services\SafeImageFetcher::isSafePublicUrl('http://169.254.169.254/latest/meta-data/'));
+        $this->assertFalse(\App\Services\SafeImageFetcher::isSafePublicUrl('http://192.168.1.5/avatar.jpg'));
+        $this->assertFalse(\App\Services\SafeImageFetcher::isSafePublicUrl('file:///etc/passwd'));
+
+        // Valid 1x1 transparent PNG bytes
+        $validPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+
+        Http::fake([
+            '8.8.8.8/ok.png'  => Http::response($validPng, 200, ['Content-Type' => 'image/png']),
+            '8.8.8.8/bad.png' => Http::response('<html>not an image</html>', 200, ['Content-Type' => 'text/html']),
+        ]);
+
+        $this->assertSame($validPng, \App\Services\SafeImageFetcher::fetch('https://8.8.8.8/ok.png'));
+        $this->assertFalse(\App\Services\SafeImageFetcher::fetch('https://8.8.8.8/bad.png'));
+    }
+
+    public function test_cashier_cannot_access_configuration_or_reports_and_demo_routes_removed(): void
+    {
+        $cashier = User::create([
+            'name'     => 'Cashier User',
+            'email'    => 'cashier_cfg@abstrack.com',
+            'password' => bcrypt('password'),
+            'role'     => 'cashier',
+            'status'   => 'active',
+        ]);
+
+        $admin = User::create([
+            'name'     => 'Admin User',
+            'email'    => 'admin_cfg@abstrack.com',
+            'password' => bcrypt('password'),
+            'role'     => 'admin',
+            'status'   => 'active',
+        ]);
+
+        // Cashier blocked from configuration and reports
+        $this->actingAs($cashier)->get('/configuration')->assertRedirect('/');
+        $this->actingAs($cashier)->get('/reports-analytics')->assertRedirect('/');
+        // Cashier still allowed to fetch active plans for POS
+        $this->actingAs($cashier)->getJson('/api/gym-plans/active')->assertStatus(200);
+
+        // Admin allowed on configuration & reports
+        $this->actingAs($admin)->get('/configuration')->assertStatus(200);
+        $this->actingAs($admin)->get('/reports-analytics')->assertStatus(200);
+
+        // Demo / sample routes removed
+        $this->get('/samples/blank-page')->assertStatus(404);
+        $this->get('/samples/error-500')->assertStatus(404);
+        $this->actingAs($admin)->get('/ui/buttons')->assertStatus(404);
+    }
+
+    public function test_trust_proxies_reads_forwarded_client_ip(): void
+    {
+        $response = $this->withHeaders([
+            'X-Forwarded-For'   => '203.0.113.45',
+            'X-Forwarded-Proto' => 'https',
+        ])->get('/login?user=admin%20UNION%20SELECT%201,2,3');
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('security_traffic_events', [
+            'ip_address'      => '203.0.113.45',
+            'threat_category' => 'sqli_probe',
+        ]);
     }
 }

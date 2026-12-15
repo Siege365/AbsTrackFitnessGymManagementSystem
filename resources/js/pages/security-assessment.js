@@ -4,6 +4,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', function () {
+    initFontScaleControls();
     initTabNavigation();
     initScanButton();
     initThreatAnalysis();
@@ -13,6 +14,34 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 const TAB_STORAGE_KEY = 'cybershield_active_tab';
+const SCALE_STORAGE_KEY = 'cybershield_font_scale';
+
+/**
+ * 0. Ethical Readability Text Scale Toggle (A / A+ / A++)
+ */
+function initFontScaleControls() {
+    const shell = document.getElementById('cybershieldShell');
+    const buttons = document.querySelectorAll('.text-scale-btn');
+    if (!shell || !buttons.length) return;
+
+    const applyScale = (scale) => {
+        const valid = ['normal', 'large', 'xlarge'].includes(scale) ? scale : 'normal';
+        shell.setAttribute('data-font-scale', valid);
+        buttons.forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-scale') === valid);
+        });
+    };
+
+    applyScale(localStorage.getItem(SCALE_STORAGE_KEY) || 'normal');
+
+    buttons.forEach(btn => {
+        btn.addEventListener('click', function () {
+            const scale = this.getAttribute('data-scale') || 'normal';
+            applyScale(scale);
+            localStorage.setItem(SCALE_STORAGE_KEY, scale);
+        });
+    });
+}
 
 /**
  * 1. Sub-Module Tab Switching Navigation (persists active tab)
@@ -268,11 +297,41 @@ function initAdvisorConsole() {
 
     if (!advisorForm || !advisorInput || !chatContainer) return;
 
+    const submitBtn = advisorForm.querySelector('button[type="submit"]');
+    const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '<i class="mdi mdi-send"></i> Consult AI';
+    let isAdvisorBusy = false;
+
+    function setAdvisorBusy(busy) {
+        isAdvisorBusy = busy;
+        if (submitBtn) {
+            submitBtn.disabled = busy;
+            submitBtn.innerHTML = busy
+                ? '<i class="mdi mdi-loading mdi-spin"></i> Thinking...'
+                : originalBtnHtml;
+        }
+        promptChips.forEach(chip => {
+            chip.disabled = busy;
+        });
+        if (!busy && advisorInput) {
+            advisorInput.focus();
+        }
+    }
+
+    // Block Enter key submission while AI is thinking (user can still draft next prompt)
+    advisorInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && isAdvisorBusy) {
+            e.preventDefault();
+        }
+    });
+
     advisorForm.addEventListener('submit', function (e) {
         e.preventDefault();
+        if (isAdvisorBusy) return;
+
         const query = advisorInput.value.trim();
         if (!query) return;
 
+        setAdvisorBusy(true);
         appendChatBubble('user', query);
         advisorInput.value = '';
 
@@ -308,6 +367,9 @@ function initAdvisorConsole() {
             removeElement(typingId);
             appendChatBubble('ai', 'Error connecting to the AI Security Advisor service.');
             console.error(err);
+        })
+        .finally(() => {
+            setAdvisorBusy(false);
         });
     });
 
@@ -348,7 +410,7 @@ function initAdvisorConsole() {
         const indicator = document.createElement('div');
         indicator.id = id;
         indicator.className = 'msg-ai text-muted';
-        indicator.innerHTML = '<i class="mdi mdi-loading mdi-spin mr-1"></i> CyberShield AI is analyzing system telemetry...';
+        indicator.innerHTML = '<i class="mdi mdi-loading mdi-spin mr-1"></i> CyberShield AI is thinking...';
         chatContainer.appendChild(indicator);
         chatContainer.scrollTop = chatContainer.scrollHeight;
     }
@@ -404,15 +466,15 @@ function renderScannerTable(scan) {
         return `
             <tr>
                 <td>
-                    <div class="font-weight-bold text-white mb-1">${escapeHtml(check.title || key)}</div>
-                    <small class="text-muted">Parameter ID: <code>${escapeHtml(key)}</code></small>
+                    <div class="security-param-title">${escapeHtml(check.title || key)}</div>
+                    <div class="security-param-sub">Parameter ID: <code>${escapeHtml(key)}</code></div>
                 </td>
                 <td><span class="badge badge-clean-info">${escapeHtml(check.category || 'Core')}</span></td>
                 <td>${statusBadge}</td>
                 <td>
-                    <div class="text-white-50 mb-1">${escapeHtml(check.detail || '')}</div>
-                    <div class="text-muted" style="font-size: 0.8rem;">
-                        <i class="mdi mdi-lightbulb-on-outline text-warning mr-1"></i> ${escapeHtml(check.recommended || '')}
+                    <div class="security-finding-text">${escapeHtml(check.detail || '')}</div>
+                    <div class="security-rec-text">
+                        <i class="mdi mdi-lightbulb-on-outline mr-1"></i> ${escapeHtml(check.recommended || '')}
                     </div>
                 </td>
             </tr>
@@ -444,7 +506,7 @@ function renderThreatAlerts(alerts) {
             : '';
 
         const notesHtml = alert.resolution_notes
-            ? `<div class="text-muted mb-2" style="font-size: 0.78rem;"><i class="mdi mdi-note-text-outline text-info"></i> Note: ${escapeHtml(alert.resolution_notes)}</div>`
+            ? `<div class="clean-threat-note"><i class="mdi mdi-note-text-outline mr-1"></i> Note: ${escapeHtml(alert.resolution_notes)}</div>`
             : '';
 
         return `
@@ -501,10 +563,10 @@ function renderTrafficEvents(events) {
             <tr>
                 <td>
                     <span class="badge ${badgeClass}">${escapeHtml((ev.threat_category || '').toUpperCase())}</span>
-                    <div class="text-muted mt-1" style="font-size: 0.78rem;">${escapeHtml(ev.method)} ${escapeHtml((ev.path || '').slice(0, 35))}</div>
+                    <div class="security-param-sub mt-1">${escapeHtml(ev.method)} ${escapeHtml((ev.path || '').slice(0, 35))}</div>
                 </td>
-                <td><small class="text-white-50">${escapeHtml(ev.ip_address)}</small></td>
-                <td><small class="text-muted">${escapeHtml(ev.status_code)}</small></td>
+                <td><span class="security-param-sub">${escapeHtml(ev.ip_address)}</span></td>
+                <td><span class="security-param-sub">${escapeHtml(ev.status_code)}</span></td>
             </tr>
         `;
     }).join('');
@@ -523,15 +585,15 @@ function renderOwaspMatrix(score, items) {
         <tr>
             <td><span class="badge badge-clean-info font-weight-bold">${escapeHtml(item.id)}</span></td>
             <td>
-                <div class="font-weight-bold text-white mb-1">${escapeHtml(item.title)}</div>
-                <small class="text-muted">${escapeHtml(item.description)}</small>
+                <div class="security-param-title">${escapeHtml(item.title)}</div>
+                <div class="security-param-sub">${escapeHtml(item.description)}</div>
             </td>
             <td>
                 <span class="badge ${item.status === 'pass' ? 'badge-clean-pass' : 'badge-clean-warn'}">
                     <i class="mdi ${item.status === 'pass' ? 'mdi-check' : 'mdi-alert'}"></i> ${escapeHtml(item.compliance)}
                 </span>
             </td>
-            <td><div class="text-white-50" style="font-size: 0.88rem; line-height: 1.45;">${escapeHtml(item.details)}</div></td>
+            <td><div class="security-finding-text mb-0">${escapeHtml(item.details)}</div></td>
         </tr>
     `).join('');
 }

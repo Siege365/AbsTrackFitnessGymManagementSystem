@@ -7,6 +7,7 @@
 @endpush
 
 @section('content')
+<div class="cybershield-shell" id="cybershieldShell">
 
   <!-- 1. Page Header (Matches Native AbsTrack Header Style) -->
   <div class="card page-header-card security-page-header">
@@ -16,6 +17,11 @@
               <p class="page-header-subtitle">System Hardening, Real-time Threat Intelligence & Vulnerability Audits.</p>
           </div>
           <div class="security-header-actions">
+              <div class="text-scale-control" role="group" aria-label="Text readability size">
+                  <button type="button" class="text-scale-btn active" data-scale="normal" title="Standard text size">A</button>
+                  <button type="button" class="text-scale-btn" data-scale="large" title="Large text size">A+</button>
+                  <button type="button" class="text-scale-btn" data-scale="xlarge" title="Extra large text size">A++</button>
+              </div>
               <span class="security-role-pill">
                   <i class="mdi mdi-shield-account"></i> Owner, Manager & Admin Clearance
               </span>
@@ -82,6 +88,7 @@
       </div>
   </div>
 
+</div>
 @endsection
 
 @push('scripts')
