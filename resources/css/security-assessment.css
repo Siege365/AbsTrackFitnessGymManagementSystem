@@ -801,35 +801,66 @@
     margin-bottom: 0;
 }
 
-/* ─── Full HTTP Traffic Sensor Modal ─── */
+/* ─── High-Contrast Ghost Button (Overrides Bootstrap btn-outline-light white-on-white) ─── */
+.btn-cs-ghost {
+    background: #1E293B !important;
+    color: #F8FAFC !important;
+    border: 1px solid #475569 !important;
+    font-weight: 600 !important;
+    padding: 6px 14px !important;
+    border-radius: 6px !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-cs-ghost:hover:not(:disabled),
+.btn-cs-ghost:focus:not(:disabled) {
+    background: #334155 !important;
+    color: #FFFFFF !important;
+    border-color: #64748B !important;
+}
+
+.btn-cs-ghost:disabled {
+    opacity: 0.45 !important;
+    cursor: not-allowed !important;
+}
+
+/* ─── Full HTTP Traffic Sensor Modal (Opaque Portal) ─── */
 .cs-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 1050;
-    background: rgba(2, 6, 23, 0.82);
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 9999 !important;
+    background: rgba(2, 6, 23, 0.88) !important;
+    backdrop-filter: blur(4px);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 24px;
 }
 
 .cs-modal-dialog {
     width: 100%;
     max-width: 1180px;
-    max-height: 88vh;
-    background: var(--cs-bg-surface);
-    border: 1px solid var(--cs-border-strong);
+    max-height: 85vh;
+    background: #0F172A !important;
+    border: 1px solid #334155 !important;
     border-radius: 14px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85);
 }
 
 .cs-modal-header,
 .cs-modal-footer {
     padding: 16px 22px;
-    border-bottom: 1px solid var(--cs-border-subtle);
+    background: #131C31 !important;
+    border-bottom: 1px solid #24324D;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -838,7 +869,7 @@
 
 .cs-modal-footer {
     border-bottom: none;
-    border-top: 1px solid var(--cs-border-subtle);
+    border-top: 1px solid #24324D;
 }
 
 .cs-modal-filters {
@@ -846,14 +877,33 @@
     display: grid;
     grid-template-columns: 2fr 1.2fr 1fr auto;
     gap: 10px;
-    background: var(--cs-bg-inset);
-    border-bottom: 1px solid var(--cs-border-subtle);
+    background: #0B1120 !important;
+    border-bottom: 1px solid #24324D;
 }
 
 .cs-modal-body {
-    padding: 0 8px;
+    padding: 0 12px;
+    background: #0F172A !important;
     overflow-y: auto;
     flex: 1;
+}
+
+.cs-modal-body .security-table,
+.cs-modal-body .security-table thead,
+.cs-modal-body .security-table tbody,
+.cs-modal-body .security-table tr {
+    background: #0F172A !important;
+}
+
+.cs-modal-body .security-table thead th {
+    background: #131C31 !important;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.cs-modal-body .security-table tbody tr:hover {
+    background: #182338 !important;
 }
 
 @media (max-width: 768px) {

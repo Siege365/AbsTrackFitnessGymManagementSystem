@@ -127,7 +127,7 @@
                     <span class="badge {{ config('services.security.traffic_sensor_enabled', true) ? 'badge-clean-pass' : 'badge-clean-warn' }}">
                         {{ config('services.security.traffic_sensor_enabled', true) ? 'Layer-7 Active' : 'Disabled' }}
                     </span>
-                    <button type="button" class="btn btn-sm btn-outline-light" id="btnOpenTrafficModal">
+                    <button type="button" class="btn btn-sm btn-cs-ghost" id="btnOpenTrafficModal">
                         View All
                     </button>
                 </div>
@@ -206,7 +206,7 @@
                 <h4>
                     <i class="mdi mdi-history text-info mr-1"></i> Security Audit Trail
                 </h4>
-                <a href="{{ route('activity-logs.index') }}" class="btn btn-sm btn-outline-light">
+                <a href="{{ route('activity-logs.index') }}" class="btn btn-sm btn-cs-ghost">
                     View All
                 </a>
             </div>
@@ -256,12 +256,12 @@
             <h4 id="trafficModalTitle" class="mb-0 text-white">
                 <i class="mdi mdi-lan-connect text-danger mr-1"></i> Full HTTP Traffic Sensor Logs
             </h4>
-            <button type="button" class="btn btn-sm btn-outline-light" id="btnCloseTrafficModal">
+            <button type="button" class="btn btn-sm btn-cs-ghost" id="btnCloseTrafficModal">
                 <i class="mdi mdi-close"></i> Close
             </button>
         </div>
         <div class="cs-modal-filters">
-            <input type="text" id="trafficFilterSearch" class="form-control form-control-sm cs-dark-input" placeholder="Search IP, route, payload, or user-agent...">
+            <input type="text" id="trafficFilterSearch" value="" autocomplete="off" class="form-control form-control-sm cs-dark-input" placeholder="Search IP, route, payload, or user-agent...">
             <select id="trafficFilterCategory" class="form-control form-control-sm cs-dark-input">
                 <option value="">All Categories</option>
                 <option value="sqli_probe">SQL Injection Probe</option>
@@ -306,8 +306,8 @@
         <div class="cs-modal-footer">
             <span class="text-muted small" id="trafficModalSummary">Showing 0 events</span>
             <div class="d-flex gap-2">
-                <button type="button" class="btn btn-sm btn-outline-light" id="btnTrafficPrevPage" disabled>Previous</button>
-                <button type="button" class="btn btn-sm btn-outline-light" id="btnTrafficNextPage" disabled>Next</button>
+                <button type="button" class="btn btn-sm btn-cs-ghost" id="btnTrafficPrevPage" disabled>Previous</button>
+                <button type="button" class="btn btn-sm btn-cs-ghost" id="btnTrafficNextPage" disabled>Next</button>
             </div>
         </div>
     </div>

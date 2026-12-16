@@ -5,7 +5,7 @@
     <title>CyberShield Security Assessment & Vulnerability Audit Report</title>
     <style>
         body {
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            font-family: 'DejaVu Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
             color: #2c3e50;
             margin: 0;
             padding: 20px;

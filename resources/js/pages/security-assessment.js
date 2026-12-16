@@ -4,7 +4,6 @@
  */
 
 document.addEventListener('DOMContentLoaded', function () {
-    initFontScaleControls();
     initTabNavigation();
     initScanButton();
     initThreatAnalysis();
@@ -947,11 +946,19 @@ function initTrafficModal() {
 
     if (!openBtn || !modal) return;
 
+    // Portal modal to document.body so parent tab/card stacking contexts never clip or bleed through
+    if (modal.parentNode !== document.body) {
+        document.body.appendChild(modal);
+    }
+
     let currentPage = 1;
     let lastPage = 1;
 
     const loadPage = (page = 1) => {
         currentPage = page;
+        if (searchInput && searchInput.value === 'null') {
+            searchInput.value = '';
+        }
         const params = new URLSearchParams({
             page: String(page),
             per_page: '20',
@@ -1025,11 +1032,21 @@ function initTrafficModal() {
 
     const closeModal = () => {
         modal.style.display = 'none';
+        document.body.style.overflow = '';
     };
 
     openBtn.addEventListener('click', () => {
+        if (searchInput && searchInput.value === 'null') {
+            searchInput.value = '';
+        }
         modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
         loadPage(1);
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && modal.style.display === 'flex') {
+            closeModal();
+        }
     });
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
     modal.addEventListener('click', e => {

@@ -22,14 +22,6 @@
                   <span id="liveFeedLabel">Live</span>
                   <small id="liveFeedClock" class="live-clock"></small>
               </button>
-              <div class="text-scale-control" role="group" aria-label="Text readability size">
-                  <button type="button" class="text-scale-btn active" data-scale="normal" title="Standard text size">A</button>
-                  <button type="button" class="text-scale-btn" data-scale="large" title="Large text size">A+</button>
-                  <button type="button" class="text-scale-btn" data-scale="xlarge" title="Extra large text size">A++</button>
-              </div>
-              <span class="security-role-pill">
-                  <i class="mdi mdi-shield-account"></i> Owner, Manager & Admin Clearance
-              </span>
               <a href="{{ route('security.export-report') }}" class="btn btn-outline-warning" target="_blank">
                   <i class="mdi mdi-file-pdf-box"></i> Export Audit PDF
               </a>

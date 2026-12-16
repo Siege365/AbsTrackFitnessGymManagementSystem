@@ -96,8 +96,10 @@ class SecurityAssessmentTest extends TestCase
 
         $response = $this->actingAs($owner)->get('/security/assessment');
         $response->assertStatus(200);
-        $response->assertSee('Owner, Manager & Admin Clearance', false);
         $response->assertSee('CyberShield Security Center', false);
+        $response->assertSee('Run Security Scan', false);
+        $response->assertSee('Export Audit PDF', false);
+        $response->assertDontSee('Owner, Manager & Admin Clearance', false);
     }
 
     public function test_sidebar_hides_security_link_for_cashier(): void
