@@ -725,3 +725,139 @@
     font-weight: 600;
     text-align: right;
 }
+
+/* ─── Real-Time Live Feed Toggle Pill ─── */
+.live-feed-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: var(--cs-bg-inset);
+    color: var(--cs-text-secondary);
+    font-size: calc(0.88rem * var(--cs-scale));
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.live-feed-pill.active {
+    border-color: rgba(52, 211, 153, 0.6);
+    background: rgba(16, 185, 129, 0.14);
+    color: #A7F3D0;
+}
+
+.live-feed-pill .live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #64748B;
+}
+
+.live-feed-pill.active .live-dot {
+    background: #34D399;
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+    animation: csLivePulse 1.8s infinite;
+}
+
+.live-feed-pill .live-clock {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: #CBD5E1;
+}
+
+@keyframes csLivePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+/* ─── Active IP Blocklist & Dark Inputs ─── */
+.cs-dark-input {
+    background: var(--cs-bg-inset) !important;
+    border: 1px solid var(--cs-border-strong) !important;
+    color: #F8FAFC !important;
+    font-size: calc(0.92rem * var(--cs-scale)) !important;
+    min-height: 38px;
+}
+
+.cs-dark-input::placeholder {
+    color: #94A3B8 !important;
+}
+
+.blocked-ip-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: var(--cs-bg-inset);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+}
+
+.blocked-ip-row:last-child {
+    margin-bottom: 0;
+}
+
+/* ─── Full HTTP Traffic Sensor Modal ─── */
+.cs-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    background: rgba(2, 6, 23, 0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.cs-modal-dialog {
+    width: 100%;
+    max-width: 1180px;
+    max-height: 88vh;
+    background: var(--cs-bg-surface);
+    border: 1px solid var(--cs-border-strong);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.cs-modal-header,
+.cs-modal-footer {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--cs-border-subtle);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.cs-modal-footer {
+    border-bottom: none;
+    border-top: 1px solid var(--cs-border-subtle);
+}
+
+.cs-modal-filters {
+    padding: 14px 22px;
+    display: grid;
+    grid-template-columns: 2fr 1.2fr 1fr auto;
+    gap: 10px;
+    background: var(--cs-bg-inset);
+    border-bottom: 1px solid var(--cs-border-subtle);
+}
+
+.cs-modal-body {
+    padding: 0 8px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .cs-modal-filters {
+        grid-template-columns: 1fr;
+    }
+}

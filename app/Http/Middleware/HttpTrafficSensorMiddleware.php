@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\SecurityBlockedIp;
 use App\Models\SecurityThreatAlert;
 use App\Models\SecurityTrafficEvent;
 use Closure;
@@ -12,10 +13,32 @@ use Symfony\Component\HttpFoundation\Response;
 class HttpTrafficSensorMiddleware
 {
     /**
-     * Monitor Layer-7 HTTP traffic for probe signatures, scanners, and 403/429 bursts.
+     * Monitor Layer-7 HTTP traffic for probe signatures, scanners, active IP blocks, and 403/429 bursts.
      */
     public function handle(Request $request, Closure $next): Response
     {
+        $path = '/' . ltrim($request->path(), '/');
+
+        // Active Defense Countermeasure: enforce CyberShield IP Blocklist (never block /up healthcheck)
+        if ($path !== '/up' && SecurityBlockedIp::isIpBlocked($request->ip())) {
+            $blockedResponse = $request->expectsJson()
+                ? response()->json([
+                    'success' => false,
+                    'message' => 'Access denied by CyberShield Active Defense. Your IP address is blocked.',
+                ], 403)
+                : response('403 Forbidden — Access denied by CyberShield Active Defense.', 403);
+
+            if (config('services.security.traffic_sensor_enabled', true)) {
+                $this->recordTelemetry($request, $blockedResponse, [
+                    'category' => 'blocked_ip_hit',
+                    'severity' => 'high',
+                    'snippet'  => 'Blocked IP attempted access to ' . substr($path, 0, 120),
+                ]);
+            }
+
+            return $blockedResponse;
+        }
+
         $detected = null;
 
         if (config('services.security.traffic_sensor_enabled', true)) {

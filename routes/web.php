@@ -84,9 +84,16 @@ Route::middleware(['auth'])->group(function () {
             Route::middleware('throttle:60,1')->group(function () {
                 Route::get('/overview', [SecurityAssessmentController::class, 'overview'])->name('overview');
                 Route::get('/owasp', [SecurityAssessmentController::class, 'getOwasp'])->name('owasp');
+                Route::get('/traffic', [SecurityAssessmentController::class, 'getTrafficLogs'])->name('traffic');
                 Route::get('/advisor/policy', [SecurityAssessmentController::class, 'getAdvisorPolicy'])->name('advisor.policy');
                 Route::post('/alerts/{id}/resolve', [SecurityAssessmentController::class, 'resolveAlert'])->name('alerts.resolve');
                 Route::delete('/advisor/history', [SecurityAssessmentController::class, 'clearAdvisorHistory'])->name('advisor.clear');
+
+                // Active Defense Countermeasures
+                Route::post('/countermeasures/block-ip', [SecurityAssessmentController::class, 'blockIp'])->name('countermeasures.block-ip');
+                Route::delete('/countermeasures/block-ip/{id}', [SecurityAssessmentController::class, 'unblockIp'])->name('countermeasures.unblock-ip');
+                Route::post('/countermeasures/kick-sessions', [SecurityAssessmentController::class, 'kickUserSessions'])->name('countermeasures.kick-sessions');
+                Route::post('/countermeasures/suspend-user', [SecurityAssessmentController::class, 'suspendUser'])->name('countermeasures.suspend-user');
             });
 
             Route::middleware('throttle:15,1')->group(function () {

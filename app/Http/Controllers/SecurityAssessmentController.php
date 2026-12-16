@@ -4,15 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\SecurityAiConsultation;
+use App\Models\SecurityBlockedIp;
 use App\Models\SecurityScan;
 use App\Models\SecurityThreatAlert;
 use App\Models\SecurityTrafficEvent;
+use App\Models\User;
 use App\Services\SecurityAiService;
 use App\Services\SecurityScannerService;
 use App\Services\ThreatIntelligenceService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SecurityAssessmentController extends Controller
 {
@@ -52,6 +56,10 @@ class SecurityAssessmentController extends Controller
         $aiPolicy = $this->aiService->getPolicySummary();
 
         $recentSecurityLogs = ActivityLog::latest()->take(10)->get();
+        $blockedIps = Schema::hasTable('security_blocked_ips')
+            ? SecurityBlockedIp::where('is_active', true)->latest()->get()
+            : collect();
+        $currentAdminIp = request()->ip() ?? '127.0.0.1';
         // Reverse chronological -> chronological order for current user's chat stream
         $recentConsultations = SecurityAiConsultation::where('user_id', Auth::id())
             ->latest()
@@ -71,6 +79,8 @@ class SecurityAssessmentController extends Controller
             'passedAuditsCount',
             'owaspScore',
             'recentSecurityLogs',
+            'blockedIps',
+            'currentAdminIp',
             'recentConsultations',
             'owaspMatrix',
             'isAiLive',
@@ -79,28 +89,44 @@ class SecurityAssessmentController extends Controller
     }
 
     /**
-     * REST API: Return aggregated overview telemetry for all 4 sub-modules.
+     * REST API: Return aggregated live overview telemetry for all 4 sub-modules (used by real-time polling).
      */
-    public function overview()
+    public function overview(Request $request)
     {
         $latestScan = SecurityScan::latest()->first() ?? $this->scannerService->runSystemScan();
         $owaspData = $this->scannerService->getDynamicOwaspMatrix($latestScan);
         $activeAlertsCount = SecurityThreatAlert::where('status', 'active')->count();
+        $blockedIps = Schema::hasTable('security_blocked_ips')
+            ? SecurityBlockedIp::where('is_active', true)->latest()->get()
+            : collect();
+
+        $recentLogs = ActivityLog::latest()->take(10)->get()->map(fn ($log) => [
+            'id'         => $log->id,
+            'user_name'  => $log->user_name ?? 'System',
+            'ip_address' => $log->ip_address ?? '127.0.0.1',
+            'action'     => $log->action ?? 'event',
+            'module'     => $log->module ?? 'system',
+            'time_label' => $log->created_at ? $log->created_at->format('h:i A') : '--:--',
+        ]);
 
         return response()->json([
-            'success' => true,
-            'kpis'    => [
-                'health_score'     => $latestScan->health_score,
-                'passed_checks'    => $latestScan->passed_checks,
-                'total_checks'     => $latestScan->total_checks,
-                'active_alerts'    => $activeAlertsCount,
-                'owasp_score'      => $owaspData['score'],
-                'ai_engine'        => $this->aiService->isLiveAiConfigured() ? 'gemini' : 'heuristic',
+            'success'          => true,
+            'server_time'      => now()->format('h:i:s A'),
+            'current_admin_ip' => $request->ip() ?? '127.0.0.1',
+            'kpis'             => [
+                'health_score'  => $latestScan->health_score,
+                'passed_checks' => $latestScan->passed_checks,
+                'total_checks'  => $latestScan->total_checks,
+                'active_alerts' => $activeAlertsCount,
+                'owasp_score'   => $owaspData['score'],
+                'ai_engine'     => $this->aiService->isLiveAiConfigured() ? 'gemini' : 'heuristic',
             ],
-            'scan'    => $latestScan,
-            'alerts'  => SecurityThreatAlert::latest()->take(12)->get(),
-            'traffic' => SecurityTrafficEvent::latest()->take(12)->get(),
-            'owasp'   => $owaspData,
+            'scan'        => $latestScan,
+            'alerts'      => SecurityThreatAlert::latest()->take(12)->get(),
+            'traffic'     => SecurityTrafficEvent::latest()->take(12)->get(),
+            'recent_logs' => $recentLogs,
+            'blocked_ips' => $blockedIps,
+            'owasp'       => $owaspData,
         ]);
     }
 
@@ -356,5 +382,222 @@ class SecurityAssessmentController extends Controller
         ))->setPaper('a4', 'portrait');
 
         return $pdf->download('AbsTrack-Security-Audit-Report-' . now()->format('Y-m-d') . '.pdf');
+    }
+
+    /**
+     * Full HTTP Traffic Sensor Log Viewer API (paginated & filterable).
+     */
+    public function getTrafficLogs(Request $request)
+    {
+        $query = SecurityTrafficEvent::latest();
+
+        if ($category = trim((string) $request->query('category', ''))) {
+            $query->where('threat_category', $category);
+        }
+
+        if ($severity = trim((string) $request->query('severity', ''))) {
+            $query->where('severity', $severity);
+        }
+
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('ip_address', 'like', "%{$search}%")
+                  ->orWhere('path', 'like', "%{$search}%")
+                  ->orWhere('payload_snippet', 'like', "%{$search}%")
+                  ->orWhere('user_agent', 'like', "%{$search}%")
+                  ->orWhere('user_name', 'like', "%{$search}%");
+            });
+        }
+
+        $perPage = min(50, max(10, (int) $request->query('per_page', 20)));
+        $events = $query->paginate($perPage);
+
+        return response()->json([
+            'success'          => true,
+            'current_admin_ip' => $request->ip() ?? '127.0.0.1',
+            'blocked_ips'      => Schema::hasTable('security_blocked_ips')
+                ? SecurityBlockedIp::where('is_active', true)->pluck('ip_address')->all()
+                : [],
+            'events'           => $events,
+        ]);
+    }
+
+    /**
+     * Active Defense Countermeasure: Block an attacker IP address.
+     */
+    public function blockIp(Request $request)
+    {
+        $validated = $request->validate([
+            'ip_address' => ['required', 'ip'],
+            'reason'     => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $targetIp = $validated['ip_address'];
+        $adminIp = $request->ip() ?? '127.0.0.1';
+
+        if ($targetIp === $adminIp) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Self-lockout protection: you cannot block your own current admin IP address.',
+            ], 422);
+        }
+
+        $record = SecurityBlockedIp::updateOrCreate(
+            ['ip_address' => $targetIp],
+            [
+                'reason'     => $validated['reason'] ?? 'Blocked via CyberShield Active Defense',
+                'blocked_by' => Auth::user()?->name ?? 'Security Manager',
+                'is_active'  => true,
+                'expires_at' => null,
+            ]
+        );
+
+        SecurityBlockedIp::clearCache();
+
+        ActivityLog::log(
+            'ip_blocked',
+            'security',
+            "Blocked IP {$targetIp} via CyberShield Active Defense (" . ($record->reason ?? 'manual block') . ')'
+        );
+
+        return response()->json([
+            'success'     => true,
+            'message'     => "IP {$targetIp} is now actively blocked (HTTP 403).",
+            'blocked_ip'  => $record,
+            'blocked_ips' => SecurityBlockedIp::where('is_active', true)->latest()->get(),
+        ]);
+    }
+
+    /**
+     * Active Defense Countermeasure: Unblock a previously blocked IP address.
+     */
+    public function unblockIp(int $id)
+    {
+        $record = SecurityBlockedIp::findOrFail($id);
+        $ip = $record->ip_address;
+        $record->delete();
+
+        SecurityBlockedIp::clearCache();
+
+        ActivityLog::log(
+            'ip_unblocked',
+            'security',
+            "Unblocked IP {$ip} via CyberShield Active Defense"
+        );
+
+        return response()->json([
+            'success'     => true,
+            'message'     => "IP {$ip} has been unblocked.",
+            'blocked_ips' => SecurityBlockedIp::where('is_active', true)->latest()->get(),
+        ]);
+    }
+
+    /**
+     * Active Defense Countermeasure: Terminate active sessions for a compromised/rogue account.
+     */
+    public function kickUserSessions(Request $request)
+    {
+        $validated = $request->validate([
+            'user_id'    => ['nullable', 'integer', 'exists:users,id'],
+            'user_query' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $targetUser = $this->resolveCountermeasureUser($validated['user_id'] ?? null, $validated['user_query'] ?? null);
+        if (!$targetUser) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not locate a matching user account to revoke sessions for.',
+            ], 404);
+        }
+
+        $kicked = 0;
+        if (Schema::hasTable('sessions')) {
+            $query = DB::table('sessions')->where('user_id', $targetUser->id);
+            if ($targetUser->id === Auth::id()) {
+                $query->where('id', '!=', $request->session()->getId());
+            }
+            $kicked = $query->delete();
+        }
+
+        ActivityLog::log(
+            'sessions_revoked',
+            'security',
+            "Revoked {$kicked} active session(s) for {$targetUser->name} ({$targetUser->email})",
+            null,
+            null,
+            $targetUser
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => "Terminated {$kicked} active session(s) for {$targetUser->name}.",
+            'kicked'  => $kicked,
+        ]);
+    }
+
+    /**
+     * Active Defense Countermeasure: Suspend a staff account and terminate all active sessions.
+     */
+    public function suspendUser(Request $request)
+    {
+        $validated = $request->validate([
+            'user_id'    => ['nullable', 'integer', 'exists:users,id'],
+            'user_query' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $targetUser = $this->resolveCountermeasureUser($validated['user_id'] ?? null, $validated['user_query'] ?? null);
+        if (!$targetUser) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not locate a matching user account to suspend.',
+            ], 404);
+        }
+
+        if ($targetUser->id === Auth::id()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Self-lockout protection: you cannot suspend your own active account.',
+            ], 422);
+        }
+
+        $targetUser->status = 'inactive';
+        $targetUser->save();
+
+        $kicked = 0;
+        if (Schema::hasTable('sessions')) {
+            $kicked = DB::table('sessions')->where('user_id', $targetUser->id)->delete();
+        }
+
+        ActivityLog::log(
+            'user_suspended',
+            'security',
+            "Suspended account {$targetUser->name} ({$targetUser->email}) and terminated {$kicked} active session(s)",
+            null,
+            null,
+            $targetUser
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => "Account {$targetUser->name} suspended and {$kicked} active session(s) terminated.",
+            'kicked'  => $kicked,
+        ]);
+    }
+
+    /**
+     * Resolve a target user by ID, email, or name for active countermeasure actions.
+     */
+    protected function resolveCountermeasureUser(?int $userId, ?string $userQuery): ?User
+    {
+        if ($userId) {
+            return User::find($userId);
+        }
+
+        $query = trim((string) $userQuery);
+        if ($query === '') {
+            return null;
+        }
+
+        return User::where('email', $query)->orWhere('name', $query)->first();
     }
 }

@@ -7,7 +7,7 @@
 @endpush
 
 @section('content')
-<div class="cybershield-shell" id="cybershieldShell">
+<div class="cybershield-shell" id="cybershieldShell" data-admin-ip="{{ $currentAdminIp ?? '127.0.0.1' }}">
 
   <!-- 1. Page Header (Matches Native AbsTrack Header Style) -->
   <div class="card page-header-card security-page-header">
@@ -17,6 +17,11 @@
               <p class="page-header-subtitle">System Hardening, Real-time Threat Intelligence & Vulnerability Audits.</p>
           </div>
           <div class="security-header-actions">
+              <button type="button" class="live-feed-pill active" id="btnLiveFeedToggle" title="Toggle 5-second real-time telemetry refresh">
+                  <span class="live-dot"></span>
+                  <span id="liveFeedLabel">Live</span>
+                  <small id="liveFeedClock" class="live-clock"></small>
+              </button>
               <div class="text-scale-control" role="group" aria-label="Text readability size">
                   <button type="button" class="text-scale-btn active" data-scale="normal" title="Standard text size">A</button>
                   <button type="button" class="text-scale-btn" data-scale="large" title="Large text size">A+</button>

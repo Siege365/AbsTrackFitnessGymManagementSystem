@@ -10,11 +10,19 @@ document.addEventListener('DOMContentLoaded', function () {
     initThreatAnalysis();
     initAdvisorConsole();
     initAlertActions();
+    initCountermeasureActions();
+    initTrafficModal();
+    initLiveFeedPolling();
     formatExistingMarkdownMessages();
 });
 
 const TAB_STORAGE_KEY = 'cybershield_active_tab';
 const SCALE_STORAGE_KEY = 'cybershield_font_scale';
+const LIVE_STORAGE_KEY = 'cybershield_live_feed';
+
+let currentAdminIp = document.getElementById('cybershieldShell')?.getAttribute('data-admin-ip') || '127.0.0.1';
+let activeBlockedIpSet = new Set();
+let isLivePollingPausedByAction = false;
 
 /**
  * 0. Ethical Readability Text Scale Toggle (A / A+ / A++)
@@ -533,8 +541,27 @@ function renderThreatAlerts(alerts) {
 }
 
 function buildTriageSlotHtml(alert) {
+    const sourceIp = String(alert.source_ip || '');
+    const isValidIp = /^(\d{1,3}\.){3}\d{1,3}$|^[a-fA-F0-9:]+$/.test(sourceIp);
+    const isBlocked = isValidIp && activeBlockedIpSet.has(sourceIp);
+    const canBlockIp = isValidIp && sourceIp !== currentAdminIp;
+
+    const ipBtn = isBlocked
+        ? '<span class="badge badge-clean-danger mr-1"><i class="mdi mdi-shield-lock"></i> IP Blocked</span>'
+        : (canBlockIp
+            ? `<button class="btn btn-sm btn-outline-danger btn-block-ip mr-1" data-ip="${escapeHtml(sourceIp)}" data-reason="${escapeHtml(alert.title || 'Blocked threat IP')}" title="Block this IP immediately (HTTP 403)"><i class="mdi mdi-cancel"></i> Block IP</button>`
+            : '');
+
+    const accountTypes = ['concurrent_session', 'insider_fraud', 'suspicious_refund', 'off_hours'];
+    const uid = alert.metadata && alert.metadata.user_id ? alert.metadata.user_id : '';
+    const hasAccount = accountTypes.includes(alert.threat_type) && (uid || alert.affected_user);
+    const accountBtns = hasAccount
+        ? `<button class="btn btn-sm btn-outline-warning btn-kick-sessions mr-1" data-user-id="${escapeHtml(uid)}" data-user-query="${escapeHtml(alert.affected_user || '')}" title="Force logout active sessions"><i class="mdi mdi-account-off-outline"></i> Kick Sessions</button>`
+          + `<button class="btn btn-sm btn-outline-danger btn-suspend-user mr-1" data-user-id="${escapeHtml(uid)}" data-user-query="${escapeHtml(alert.affected_user || '')}" title="Suspend account and terminate sessions"><i class="mdi mdi-account-lock-outline"></i> Suspend</button>`
+        : '';
+
     if (alert.status === 'resolved' || alert.status === 'dismissed') {
-        return `<span class="badge badge-clean-pass"><i class="mdi mdi-check"></i> ${escapeHtml(alert.status)}</span>`;
+        return `${ipBtn}${accountBtns}<span class="badge badge-clean-pass"><i class="mdi mdi-check"></i> ${escapeHtml(alert.status)}</span>`;
     }
 
     const invBadge = alert.status === 'investigating'
@@ -542,6 +569,8 @@ function buildTriageSlotHtml(alert) {
         : `<button class="btn btn-sm btn-outline-warning btn-triage-alert mr-1" data-id="${alert.id}" data-status="investigating"><i class="mdi mdi-magnify"></i> Investigate</button>`;
 
     return `
+        ${ipBtn}
+        ${accountBtns}
         ${invBadge}
         <button class="btn btn-sm btn-outline-success btn-triage-alert mr-1" data-id="${alert.id}" data-status="resolved"><i class="mdi mdi-check"></i> Resolve</button>
         <button class="btn btn-sm btn-outline-secondary btn-triage-alert" data-id="${alert.id}" data-status="dismissed"><i class="mdi mdi-close"></i> Dismiss</button>
@@ -637,4 +666,438 @@ function notifyError(msg) {
     if (window.ToastUtils && typeof ToastUtils.showError === 'function') {
         ToastUtils.showError(msg);
     }
+}
+
+/**
+ * 6. Real-Time 5-Second Live Telemetry Polling (No Manual Reload Required)
+ */
+function initLiveFeedPolling() {
+    const toggleBtn = document.getElementById('btnLiveFeedToggle');
+    const labelEl = document.getElementById('liveFeedLabel');
+    const clockEl = document.getElementById('liveFeedClock');
+    if (!toggleBtn) return;
+
+    let liveEnabled = localStorage.getItem(LIVE_STORAGE_KEY) !== 'paused';
+    let inFlight = false;
+
+    const syncToggleUi = () => {
+        toggleBtn.classList.toggle('active', liveEnabled);
+        if (labelEl) labelEl.innerText = liveEnabled ? 'Live' : 'Paused';
+    };
+
+    const pollOnce = () => {
+        if (!liveEnabled || document.hidden || inFlight || isLivePollingPausedByAction) return;
+        inFlight = true;
+
+        fetch('/security/api/overview', {
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+            if (!data || !data.success) return;
+
+            if (data.current_admin_ip) {
+                currentAdminIp = data.current_admin_ip;
+            }
+            if (Array.isArray(data.blocked_ips)) {
+                activeBlockedIpSet = new Set(data.blocked_ips.map(b => b.ip_address));
+                renderBlockedIps(data.blocked_ips);
+            }
+            if (data.kpis) {
+                updateKpis({
+                    healthScore: data.kpis.health_score,
+                    passedChecks: data.kpis.passed_checks,
+                    totalChecks: data.kpis.total_checks,
+                    activeAlerts: data.kpis.active_alerts,
+                    owaspScore: data.kpis.owasp_score
+                });
+            }
+            if (Array.isArray(data.alerts)) {
+                renderThreatAlerts(data.alerts);
+            }
+            if (Array.isArray(data.traffic)) {
+                renderTrafficEvents(data.traffic);
+            }
+            if (Array.isArray(data.recent_logs)) {
+                renderAuditLogs(data.recent_logs);
+            }
+            if (clockEl && data.server_time) {
+                clockEl.innerText = data.server_time;
+            }
+        })
+        .catch(() => {
+            // Silent retry on transient poll failure
+        })
+        .finally(() => {
+            inFlight = false;
+        });
+    };
+
+    syncToggleUi();
+    toggleBtn.addEventListener('click', function () {
+        liveEnabled = !liveEnabled;
+        localStorage.setItem(LIVE_STORAGE_KEY, liveEnabled ? 'live' : 'paused');
+        syncToggleUi();
+        if (liveEnabled) {
+            pollOnce();
+        }
+    });
+
+    setInterval(pollOnce, 5000);
+}
+
+/**
+ * 7. Active Defense Countermeasures (Block IP / Unblock IP / Kick Sessions / Suspend User)
+ */
+function initCountermeasureActions() {
+    const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+    const blockIpRequest = (ip, reason) => {
+        if (!ip) return;
+        if (!window.confirm(`Block IP ${ip} immediately? All future requests from this IP will receive HTTP 403.`)) return;
+
+        isLivePollingPausedByAction = true;
+        fetch('/security/api/countermeasures/block-ip', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ ip_address: ip, reason: reason || 'Blocked via CyberShield' })
+        })
+        .then(res => res.json().then(body => ({ ok: res.ok, body })))
+        .then(({ ok, body }) => {
+            if (ok && body.success) {
+                if (Array.isArray(body.blocked_ips)) {
+                    activeBlockedIpSet = new Set(body.blocked_ips.map(b => b.ip_address));
+                    renderBlockedIps(body.blocked_ips);
+                }
+                notifySuccess(body.message || `Blocked IP ${ip}.`);
+                triggerImmediateOverviewRefresh();
+            } else {
+                notifyError(body.message || 'Could not block IP address.');
+            }
+        })
+        .catch(() => notifyError('Failed to execute IP block countermeasure.'))
+        .finally(() => {
+            isLivePollingPausedByAction = false;
+        });
+    };
+
+    // Manual IP Block Form
+    const manualForm = document.getElementById('manualBlockIpForm');
+    if (manualForm) {
+        manualForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const input = document.getElementById('manualBlockIpInput');
+            const ip = input?.value.trim() || '';
+            if (!ip) return;
+            blockIpRequest(ip, 'Manually blocked from Active IP Blocklist');
+            if (input) input.value = '';
+        });
+    }
+
+    // Delegated click handler across entire CyberShield shell (alerts, blocklist, traffic modal)
+    document.addEventListener('click', function (e) {
+        const blockBtn = e.target.closest('.btn-block-ip');
+        if (blockBtn) {
+            blockIpRequest(blockBtn.getAttribute('data-ip'), blockBtn.getAttribute('data-reason'));
+            return;
+        }
+
+        const unblockBtn = e.target.closest('.btn-unblock-ip');
+        if (unblockBtn) {
+            const id = unblockBtn.getAttribute('data-id');
+            if (!id) return;
+            unblockBtn.disabled = true;
+
+            fetch(`/security/api/countermeasures/block-ip/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken(),
+                    'Accept': 'application/json'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    if (Array.isArray(data.blocked_ips)) {
+                        activeBlockedIpSet = new Set(data.blocked_ips.map(b => b.ip_address));
+                        renderBlockedIps(data.blocked_ips);
+                    }
+                    notifySuccess(data.message || 'IP unblocked.');
+                    triggerImmediateOverviewRefresh();
+                } else {
+                    unblockBtn.disabled = false;
+                    notifyError(data.message || 'Failed to unblock IP.');
+                }
+            })
+            .catch(() => {
+                unblockBtn.disabled = false;
+                notifyError('Failed to unblock IP.');
+            });
+            return;
+        }
+
+        const kickBtn = e.target.closest('.btn-kick-sessions');
+        if (kickBtn) {
+            const userId = kickBtn.getAttribute('data-user-id') || '';
+            const userQuery = kickBtn.getAttribute('data-user-query') || '';
+            if (!window.confirm(`Force-logout all active sessions for ${userQuery || 'this account'}?`)) return;
+
+            kickBtn.disabled = true;
+            fetch('/security/api/countermeasures/kick-sessions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken(),
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    user_id: userId ? Number(userId) : null,
+                    user_query: userQuery
+                })
+            })
+            .then(res => res.json().then(body => ({ ok: res.ok, body })))
+            .then(({ ok, body }) => {
+                kickBtn.disabled = false;
+                if (ok && body.success) {
+                    notifySuccess(body.message || 'Active sessions terminated.');
+                    triggerImmediateOverviewRefresh();
+                } else {
+                    notifyError(body.message || 'Could not terminate sessions.');
+                }
+            })
+            .catch(() => {
+                kickBtn.disabled = false;
+                notifyError('Session revocation request failed.');
+            });
+            return;
+        }
+
+        const suspendBtn = e.target.closest('.btn-suspend-user');
+        if (suspendBtn) {
+            const userId = suspendBtn.getAttribute('data-user-id') || '';
+            const userQuery = suspendBtn.getAttribute('data-user-query') || '';
+            if (!window.confirm(`Suspend ${userQuery || 'this account'} immediately and kick all active sessions?`)) return;
+
+            suspendBtn.disabled = true;
+            fetch('/security/api/countermeasures/suspend-user', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken(),
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    user_id: userId ? Number(userId) : null,
+                    user_query: userQuery
+                })
+            })
+            .then(res => res.json().then(body => ({ ok: res.ok, body })))
+            .then(({ ok, body }) => {
+                suspendBtn.disabled = false;
+                if (ok && body.success) {
+                    notifySuccess(body.message || 'User account suspended.');
+                    triggerImmediateOverviewRefresh();
+                } else {
+                    notifyError(body.message || 'Could not suspend account.');
+                }
+            })
+            .catch(() => {
+                suspendBtn.disabled = false;
+                notifyError('Account suspension request failed.');
+            });
+        }
+    });
+}
+
+function triggerImmediateOverviewRefresh() {
+    fetch('/security/api/overview', { headers: { 'Accept': 'application/json' } })
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+            if (!data || !data.success) return;
+            if (Array.isArray(data.blocked_ips)) {
+                activeBlockedIpSet = new Set(data.blocked_ips.map(b => b.ip_address));
+                renderBlockedIps(data.blocked_ips);
+            }
+            if (Array.isArray(data.alerts)) renderThreatAlerts(data.alerts);
+            if (Array.isArray(data.traffic)) renderTrafficEvents(data.traffic);
+            if (Array.isArray(data.recent_logs)) renderAuditLogs(data.recent_logs);
+        })
+        .catch(() => {});
+}
+
+/**
+ * 8. Full HTTP Traffic Sensor Log Viewer Modal (Searchable & Paginated)
+ */
+function initTrafficModal() {
+    const openBtn = document.getElementById('btnOpenTrafficModal');
+    const closeBtn = document.getElementById('btnCloseTrafficModal');
+    const modal = document.getElementById('trafficLogsModal');
+    const refreshBtn = document.getElementById('btnRefreshTrafficModal');
+    const searchInput = document.getElementById('trafficFilterSearch');
+    const catSelect = document.getElementById('trafficFilterCategory');
+    const sevSelect = document.getElementById('trafficFilterSeverity');
+    const prevBtn = document.getElementById('btnTrafficPrevPage');
+    const nextBtn = document.getElementById('btnTrafficNextPage');
+    const tbody = document.getElementById('trafficModalTableBody');
+    const summaryEl = document.getElementById('trafficModalSummary');
+
+    if (!openBtn || !modal) return;
+
+    let currentPage = 1;
+    let lastPage = 1;
+
+    const loadPage = (page = 1) => {
+        currentPage = page;
+        const params = new URLSearchParams({
+            page: String(page),
+            per_page: '20',
+            search: searchInput?.value.trim() || '',
+            category: catSelect?.value || '',
+            severity: sevSelect?.value || ''
+        });
+
+        if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="mdi mdi-loading mdi-spin mr-1"></i> Loading HTTP traffic logs...</td></tr>';
+        }
+
+        fetch(`/security/api/traffic?${params.toString()}`, {
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success || !data.events) return;
+            const pager = data.events;
+            const rows = pager.data || [];
+            lastPage = pager.last_page || 1;
+            const blockedList = new Set(data.blocked_ips || []);
+            const adminIp = data.current_admin_ip || currentAdminIp;
+
+            if (summaryEl) {
+                summaryEl.innerText = `Showing ${pager.from || 0}–${pager.to || 0} of ${pager.total || 0} HTTP probe event(s) (Page ${pager.current_page || 1}/${lastPage})`;
+            }
+            if (prevBtn) prevBtn.disabled = currentPage <= 1;
+            if (nextBtn) nextBtn.disabled = currentPage >= lastPage;
+
+            if (!tbody) return;
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">No matching HTTP traffic events found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = rows.map(ev => {
+                const sevClass = (ev.severity === 'critical' || ev.severity === 'high') ? 'badge-clean-danger' : 'badge-clean-warn';
+                const ip = ev.ip_address || '';
+                const isBlocked = blockedList.has(ip);
+                const actionHtml = isBlocked
+                    ? '<span class="badge badge-clean-danger">Blocked</span>'
+                    : (ip && ip !== adminIp
+                        ? `<button type="button" class="btn btn-sm btn-outline-danger btn-block-ip" data-ip="${escapeHtml(ip)}" data-reason="HTTP ${escapeHtml(ev.threat_category || 'probe')}"><i class="mdi mdi-cancel"></i> Block</button>`
+                        : '<span class="text-muted small">Your IP</span>');
+
+                const timestamp = ev.created_at ? new Date(ev.created_at).toLocaleString() : '--';
+                return `
+                    <tr>
+                        <td><small class="text-muted">${escapeHtml(timestamp)}</small></td>
+                        <td>
+                            <span class="badge ${sevClass}">${escapeHtml((ev.threat_category || '').toUpperCase())}</span>
+                            <div class="security-param-sub mt-1">${escapeHtml((ev.severity || '').toUpperCase())}</div>
+                        </td>
+                        <td><code>${escapeHtml(ev.method || 'GET')} ${escapeHtml((ev.path || '').slice(0, 48))}</code></td>
+                        <td>
+                            <div class="security-finding-text mb-0">${escapeHtml(ev.payload_snippet || '')}</div>
+                            <div class="security-param-sub">${escapeHtml((ev.user_agent || '').slice(0, 65))}</div>
+                        </td>
+                        <td><code>${escapeHtml(ip)}</code></td>
+                        <td><span class="security-param-sub">${escapeHtml(ev.status_code)}</span></td>
+                        <td>${actionHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        })
+        .catch(() => {
+            if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Failed to load HTTP traffic logs.</td></tr>';
+        });
+    };
+
+    const closeModal = () => {
+        modal.style.display = 'none';
+    };
+
+    openBtn.addEventListener('click', () => {
+        modal.style.display = 'flex';
+        loadPage(1);
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', e => {
+        if (e.target === modal) closeModal();
+    });
+    if (refreshBtn) refreshBtn.addEventListener('click', () => loadPage(1));
+    if (catSelect) catSelect.addEventListener('change', () => loadPage(1));
+    if (sevSelect) sevSelect.addEventListener('change', () => loadPage(1));
+    if (searchInput) {
+        searchInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                loadPage(1);
+            }
+        });
+    }
+    if (prevBtn) prevBtn.addEventListener('click', () => loadPage(Math.max(1, currentPage - 1)));
+    if (nextBtn) nextBtn.addEventListener('click', () => loadPage(Math.min(lastPage, currentPage + 1)));
+}
+
+function renderAuditLogs(logs) {
+    const tbody = document.getElementById('auditTrailBody');
+    if (!tbody) return;
+
+    if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-muted">No recent activity logs recorded.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = logs.map(log => {
+        const badgeClass = log.action === 'failed_login' ? 'badge-clean-danger' : 'badge-clean-info';
+        const label = String(log.action || 'Event').replace(/_/g, ' ');
+        const formatted = label.charAt(0).toUpperCase() + label.slice(1);
+        return `
+            <tr>
+                <td>
+                    <div class="font-weight-bold text-white">${escapeHtml(log.user_name || 'System')}</div>
+                    <small class="text-muted">${escapeHtml(log.ip_address || '127.0.0.1')}</small>
+                </td>
+                <td><span class="badge ${badgeClass}">${escapeHtml(formatted)}</span></td>
+                <td><small class="text-muted">${escapeHtml(log.time_label || '--:--')}</small></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function renderBlockedIps(items) {
+    const listEl = document.getElementById('blockedIpsList');
+    const countBadge = document.getElementById('blockedIpsCountBadge');
+    if (countBadge) {
+        countBadge.innerText = `${items.length} Blocked`;
+    }
+    if (!listEl) return;
+
+    if (!items.length) {
+        listEl.innerHTML = '<div class="text-center py-2 text-muted small">No IPs currently blocked. Click "Block IP" on any threat or enter one above.</div>';
+        return;
+    }
+
+    listEl.innerHTML = items.map(item => `
+        <div class="blocked-ip-row">
+            <div>
+                <div class="font-weight-bold text-white">${escapeHtml(item.ip_address)}</div>
+                <div class="security-param-sub">${escapeHtml((item.reason || 'Manual block').slice(0, 42))}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-success btn-unblock-ip" data-id="${item.id}">
+                <i class="mdi mdi-lock-open-outline"></i> Unblock
+            </button>
+        </div>
+    `).join('');
 }

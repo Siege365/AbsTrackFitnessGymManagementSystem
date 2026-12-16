@@ -743,4 +743,245 @@ class SecurityAssessmentTest extends TestCase
             'threat_category' => 'sqli_probe',
         ]);
     }
+
+    public function test_active_ip_blocklist_and_full_traffic_viewer_work_with_self_lockout_guard(): void
+    {
+        $owner = User::create([
+            'name'     => 'Owner Block Test',
+            'email'    => 'owner_block@abstrack.com',
+            'password' => bcrypt('password'),
+            'role'     => 'owner',
+            'status'   => 'active',
+        ]);
+
+        // Capture a probe from attacker IP
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.77'])
+            ->get('/login?q=1%20UNION%20SELECT%201,2,3')
+            ->assertStatus(200);
+
+        // Self-lockout guard prevents blocking admin's own IP (127.0.0.1)
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->actingAs($owner)
+            ->postJson('/security/api/countermeasures/block-ip', [
+                'ip_address' => '127.0.0.1',
+                'reason'     => 'Should be rejected',
+            ])
+            ->assertStatus(422);
+
+        // Block attacker IP
+        $blockRes = $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->actingAs($owner)
+            ->postJson('/security/api/countermeasures/block-ip', [
+                'ip_address' => '198.51.100.77',
+                'reason'     => 'SQLi attacker',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $blockedId = $blockRes->json('blocked_ip.id');
+
+        // Attacker IP is now immediately blocked with 403
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.77'])
+            ->get('/login')
+            ->assertStatus(403);
+
+        // Full HTTP Traffic Sensor viewer returns filtered paginated logs
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->actingAs($owner)
+            ->getJson('/security/api/traffic?category=blocked_ip_hit&search=198.51.100.77')
+            ->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('events.total', 1);
+
+        // Unblock attacker IP restores access
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->actingAs($owner)
+            ->deleteJson("/security/api/countermeasures/block-ip/{$blockedId}")
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.77'])
+            ->get('/login')
+            ->assertStatus(200);
+    }
+
+    public function test_concurrent_session_detection_and_account_countermeasures(): void
+    {
+        config(['services.turnstile.enabled' => false]);
+
+        $owner = User::create([
+            'name'     => 'Owner Guard',
+            'email'    => 'owner_guard@abstrack.com',
+            'password' => bcrypt('password123'),
+            'role'     => 'owner',
+            'status'   => 'active',
+        ]);
+
+        $staff = User::create([
+            'name'     => 'Staff Target',
+            'email'    => 'staff_target@abstrack.com',
+            'password' => bcrypt('password123'),
+            'role'     => 'cashier',
+            'status'   => 'active',
+        ]);
+
+        // Simulate existing active login for staff from IP #1
+        ActivityLog::create([
+            'user_id'     => $staff->id,
+            'user_name'   => $staff->name,
+            'action'      => 'login',
+            'module'      => 'auth',
+            'description' => 'Staff Target logged in',
+            'ip_address'  => '198.51.100.10',
+        ]);
+
+        // Second login from different IP #2 triggers CRITICAL concurrent_session alert
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.88'])
+            ->post('/login', [
+                'email'    => $staff->email,
+                'password' => 'password123',
+            ])
+            ->assertRedirect('/');
+
+        $this->assertDatabaseHas('security_threat_alerts', [
+            'threat_type'   => 'concurrent_session',
+            'severity'      => 'critical',
+            'affected_user' => $staff->email,
+            'source_ip'     => '203.0.113.88',
+        ]);
+
+        // Seed a fake DB session row for staff and kick it
+        \Illuminate\Support\Facades\DB::table('sessions')->insert([
+            'id'            => 'fake-attacker-session-id',
+            'user_id'       => $staff->id,
+            'ip_address'    => '203.0.113.88',
+            'user_agent'    => 'SuspiciousBrowser/1.0',
+            'payload'       => 'YTowOnt9',
+            'last_activity' => now()->timestamp,
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson('/security/api/countermeasures/kick-sessions', [
+                'user_id' => $staff->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('kicked', 1);
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'fake-attacker-session-id']);
+
+        // Suspend staff user & verify they can no longer log in
+        $this->actingAs($owner)
+            ->postJson('/security/api/countermeasures/suspend-user', [
+                'user_id' => $staff->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $this->assertEquals('inactive', $staff->fresh()->status);
+
+        auth()->logout();
+        $this->post('/login', [
+            'email'    => $staff->email,
+            'password' => 'password123',
+        ])->assertSessionHasErrors('email');
+    }
+
+    public function test_insider_fraud_revenue_leakage_detector_and_live_overview_payload(): void
+    {
+        $owner = User::create([
+            'name'     => 'Owner Audit',
+            'email'    => 'owner_audit@abstrack.com',
+            'password' => bcrypt('password'),
+            'role'     => 'owner',
+            'status'   => 'active',
+        ]);
+
+        $rogueCashier = User::create([
+            'name'     => 'Rogue Cashier',
+            'email'    => 'rogue_cashier@abstrack.com',
+            'password' => bcrypt('password'),
+            'role'     => 'cashier',
+            'status'   => 'active',
+        ]);
+
+        // 1. Rogue cashier creates a membership manually with NO MembershipPayment
+        $member = \App\Models\Membership::create([
+            'name'       => 'Free Friend Member',
+            'age'        => 24,
+            'plan_type'  => 'Annual',
+            'start_date' => now()->toDateString(),
+            'due_date'   => now()->addYear()->toDateString(),
+            'status'     => 'Active',
+            'contact'    => '09170001111',
+        ]);
+
+        ActivityLog::create([
+            'user_id'      => $rogueCashier->id,
+            'user_name'    => $rogueCashier->name,
+            'action'       => 'created',
+            'module'       => 'memberships',
+            'description'  => 'Created membership without POS payment',
+            'subject_id'   => $member->id,
+            'subject_type' => \App\Models\Membership::class,
+            'ip_address'   => '10.0.0.5',
+        ]);
+
+        // 2. Rogue cashier manually deducts inventory stock with NO POS sale
+        $supply = \App\Models\InventorySupply::create([
+            'product_number'      => 'PRD-9991',
+            'product_name'        => 'Whey Protein Isolate',
+            'category'            => 'Supplements',
+            'unit_price'          => 1500.00,
+            'stock_qty'           => 8,
+            'low_stock_threshold' => 5,
+        ]);
+
+        \App\Models\InventoryTransaction::create([
+            'inventory_supply_id' => $supply->id,
+            'transaction_type'    => 'stock_out',
+            'quantity'            => 2,
+            'previous_stock'      => 10,
+            'new_stock'           => 8,
+            'notes'               => 'Manual adjustment',
+            'performed_by'        => $rogueCashier->name,
+        ]);
+
+        // Run threat analysis & verify insider fraud + slow-drip rollup alerts are created
+        $this->actingAs($owner)
+            ->postJson('/security/api/threats/analyze')
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseHas('security_threat_alerts', [
+            'threat_type'   => 'insider_fraud',
+            'title'         => 'Unpaid Membership Creation/Renewal (Rogue Cashier)',
+        ]);
+
+        $this->assertDatabaseHas('security_threat_alerts', [
+            'threat_type'   => 'insider_fraud',
+            'title'         => 'Unbilled Inventory Stock Deduction (Rogue Cashier)',
+        ]);
+
+        $this->assertDatabaseHas('security_threat_alerts', [
+            'threat_type'   => 'insider_fraud',
+            'severity'      => 'critical',
+            'title'         => 'Cumulative Insider Revenue-Leakage Pattern (Rogue Cashier)',
+        ]);
+
+        // Live polling overview endpoint includes recent_logs, blocked_ips, server_time
+        $this->actingAs($owner)
+            ->getJson('/security/api/overview')
+            ->assertStatus(200)
+            ->assertJsonStructure([
+                'success',
+                'server_time',
+                'current_admin_ip',
+                'kpis',
+                'alerts',
+                'traffic',
+                'recent_logs',
+                'blocked_ips',
+                'owasp',
+            ]);
+    }
 }
