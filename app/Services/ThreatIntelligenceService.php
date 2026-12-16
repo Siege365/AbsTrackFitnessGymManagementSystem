@@ -226,7 +226,7 @@ class ThreatIntelligenceService
             // 5A. Unpaid Membership Creation or Manual Renewal (ActivityLog vs MembershipPayment)
             if (Schema::hasTable('activity_logs') && Schema::hasTable('memberships') && Schema::hasTable('membership_payments')) {
                 $memberLogs = ActivityLog::whereIn('module', ['memberships', 'membership'])
-                    ->whereIn('action', ['created', 'updated'])
+                    ->whereIn('action', ['created', 'updated', 'renewed'])
                     ->where('created_at', '>=', $windowStart)
                     ->latest()
                     ->take(40)
@@ -235,14 +235,17 @@ class ThreatIntelligenceService
                 $unpaidMembers = [];
                 foreach ($memberLogs as $log) {
                     $member = $log->subject_id ? Membership::find($log->subject_id) : null;
+                    if (!$member && !empty($log->customer_name)) {
+                        $member = Membership::where('name', $log->customer_name)->latest()->first();
+                    }
                     if (!$member) {
                         continue;
                     }
 
-                    // For updates, only flag if due_date or plan_type was actually modified (or no old_values recorded)
+                    // For updates, check metadata if present (renewed and created always require a payment)
                     if ($log->action === 'updated') {
-                        $newVals = is_array($log->new_values) ? $log->new_values : [];
-                        if (!empty($newVals) && !array_key_exists('due_date', $newVals) && !array_key_exists('plan_type', $newVals)) {
+                        $meta = is_array($log->metadata) ? $log->metadata : [];
+                        if (!empty($meta) && !array_key_exists('due_date', $meta) && !array_key_exists('new_due_date', $meta) && !array_key_exists('plan_type', $meta)) {
                             continue;
                         }
                     }
@@ -293,7 +296,7 @@ class ThreatIntelligenceService
             // 5B. Unpaid PT Client Creation or Manual Extension (ActivityLog vs PTPayment)
             if (Schema::hasTable('activity_logs') && Schema::hasTable('clients') && Schema::hasTable('pt_payments')) {
                 $clientLogs = ActivityLog::whereIn('module', ['clients', 'client'])
-                    ->whereIn('action', ['created', 'updated'])
+                    ->whereIn('action', ['created', 'updated', 'renewed'])
                     ->where('created_at', '>=', $windowStart)
                     ->latest()
                     ->take(40)
@@ -302,13 +305,16 @@ class ThreatIntelligenceService
                 $unpaidClients = [];
                 foreach ($clientLogs as $log) {
                     $client = $log->subject_id ? Client::find($log->subject_id) : null;
+                    if (!$client && !empty($log->customer_name)) {
+                        $client = Client::where('name', $log->customer_name)->latest()->first();
+                    }
                     if (!$client) {
                         continue;
                     }
 
                     if ($log->action === 'updated') {
-                        $newVals = is_array($log->new_values) ? $log->new_values : [];
-                        if (!empty($newVals) && !array_key_exists('due_date', $newVals) && !array_key_exists('plan_type', $newVals)) {
+                        $meta = is_array($log->metadata) ? $log->metadata : [];
+                        if (!empty($meta) && !array_key_exists('due_date', $meta) && !array_key_exists('new_due_date', $meta) && !array_key_exists('plan_type', $meta)) {
                             continue;
                         }
                     }

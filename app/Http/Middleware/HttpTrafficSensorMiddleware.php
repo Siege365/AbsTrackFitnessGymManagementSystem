@@ -39,6 +39,19 @@ class HttpTrafficSensorMiddleware
             return $blockedResponse;
         }
 
+        // Active Defense Countermeasure: force-logout suspended/inactive accounts immediately on any request
+        if (Auth::check() && (Auth::user()->status ?? 'active') === 'inactive') {
+            Auth::logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => 'Your account has been suspended by an administrator.'], 403)
+                : redirect('/login')->withErrors(['email' => 'Your account has been suspended by an administrator.']);
+        }
+
         $detected = null;
 
         if (config('services.security.traffic_sensor_enabled', true)) {

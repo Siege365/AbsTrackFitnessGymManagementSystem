@@ -862,6 +862,9 @@ class SecurityAssessmentTest extends TestCase
             'last_activity' => now()->timestamp,
         ]);
 
+        $staff->setRememberToken('old-remember-token-12345');
+        $staff->save();
+
         $this->actingAs($owner)
             ->postJson('/security/api/countermeasures/kick-sessions', [
                 'user_id' => $staff->id,
@@ -870,8 +873,9 @@ class SecurityAssessmentTest extends TestCase
             ->assertJsonPath('kicked', 1);
 
         $this->assertDatabaseMissing('sessions', ['id' => 'fake-attacker-session-id']);
+        $this->assertNotEquals('old-remember-token-12345', $staff->fresh()->remember_token);
 
-        // Suspend staff user & verify they can no longer log in
+        // Suspend staff user & verify mid-session request AND future login are both blocked
         $this->actingAs($owner)
             ->postJson('/security/api/countermeasures/suspend-user', [
                 'user_id' => $staff->id,
@@ -880,6 +884,9 @@ class SecurityAssessmentTest extends TestCase
             ->assertJsonPath('success', true);
 
         $this->assertEquals('inactive', $staff->fresh()->status);
+
+        // Even if suspended user tries hitting a protected page mid-session, middleware kicks them to /login
+        $this->actingAs($staff->fresh())->get('/')->assertRedirect('/login');
 
         auth()->logout();
         $this->post('/login', [
@@ -918,14 +925,16 @@ class SecurityAssessmentTest extends TestCase
         ]);
 
         ActivityLog::create([
-            'user_id'      => $rogueCashier->id,
-            'user_name'    => $rogueCashier->name,
-            'action'       => 'created',
-            'module'       => 'memberships',
-            'description'  => 'Created membership without POS payment',
-            'subject_id'   => $member->id,
-            'subject_type' => \App\Models\Membership::class,
-            'ip_address'   => '10.0.0.5',
+            'user_id'       => $rogueCashier->id,
+            'user_name'     => $rogueCashier->name,
+            'action'        => 'renewed',
+            'module'        => 'membership',
+            'description'   => 'Renewed membership without POS payment',
+            'customer_name' => $member->name,
+            'subject_id'    => $member->id,
+            'subject_type'  => \App\Models\Membership::class,
+            'metadata'      => ['new_due_date' => now()->addYear()->toDateString()],
+            'ip_address'    => '10.0.0.5',
         ]);
 
         // 2. Rogue cashier manually deducts inventory stock with NO POS sale

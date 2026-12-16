@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class SecurityAssessmentController extends Controller
 {
@@ -519,6 +520,10 @@ class SecurityAssessmentController extends Controller
             $kicked = $query->delete();
         }
 
+        // Rotate remember_token so "Remember Me" cookies cannot silently re-authenticate the kicked attacker
+        $targetUser->setRememberToken(Str::random(60));
+        $targetUser->save();
+
         ActivityLog::log(
             'sessions_revoked',
             'security',
@@ -561,6 +566,7 @@ class SecurityAssessmentController extends Controller
         }
 
         $targetUser->status = 'inactive';
+        $targetUser->setRememberToken(Str::random(60));
         $targetUser->save();
 
         $kicked = 0;
