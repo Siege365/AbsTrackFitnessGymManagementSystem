@@ -107,9 +107,11 @@ class StaffController extends Controller
 
     public function toggleStatus(Request $request, string $id)
     {
-        $request->validate([
-            'cf-turnstile-response' => ['required', new Turnstile],
-        ]);
+        if (config('services.turnstile.enabled') && config('services.turnstile.secret_key')) {
+            $request->validate([
+                'cf-turnstile-response' => ['required', new Turnstile],
+            ]);
+        }
 
         $user = User::findOrFail($id);
 

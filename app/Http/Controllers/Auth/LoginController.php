@@ -28,7 +28,12 @@ class LoginController extends Controller
             $rules['cf-turnstile-response'] = ['required', new Turnstile];
         }
 
-        $credentials = $request->validate($rules);
+        $validated = $request->validate($rules);
+
+        $credentials = [
+            'email'    => $validated['email'],
+            'password' => $validated['password'],
+        ];
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();

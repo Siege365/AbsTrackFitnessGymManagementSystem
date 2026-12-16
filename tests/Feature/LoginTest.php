@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class LoginTest extends TestCase
 {
+    use RefreshDatabase;
     public function test_login_page_renders_without_turnstile_when_disabled(): void
     {
         config(['services.turnstile.enabled' => false]);
@@ -57,5 +61,35 @@ class LoginTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors(['cf-turnstile-response']);
+    }
+
+    public function test_login_succeeds_when_turnstile_enabled_and_verified(): void
+    {
+        config([
+            'services.turnstile.enabled' => true,
+            'services.turnstile.site_key' => '1x00000000000000000000AA',
+            'services.turnstile.secret_key' => '1x0000000000000000000000000000000AA',
+        ]);
+
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+                'success' => true,
+            ], 200),
+        ]);
+
+        $user = User::factory()->create([
+            'email' => 'turnstile-owner@abstrack.com',
+            'password' => bcrypt('password123'),
+            'role' => 'owner',
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password123',
+            'cf-turnstile-response' => 'valid-turnstile-token',
+        ]);
+
+        $response->assertRedirect('/');
+        $this->assertAuthenticatedAs($user);
     }
 }
